@@ -10,12 +10,39 @@ import asyncio
 import os
 import sys
 from pathlib import Path
+from urllib.parse import urlparse
 
 from dotenv import load_dotenv
-from tripo3d import TripoClient, TaskStatus
-
+from tripo3d import TaskStatus, TripoClient, TripoError
 
 SUPPORTED_MODEL_FORMATS = [".glb", ".obj", ".fbx", ".stl"]
+
+
+def resolve_tripo_base_url() -> str | None:
+    """Resolve the Tripo apiv3 host from the environment.
+
+    Legacy v2 URLs (``https://api.tripo3d.{ai,com}/v2/openapi``) are mapped to
+    their apiv3 host so existing ``.genix.env`` files keep working.
+    """
+    url = (
+        os.environ.get("TRIPO_API_V3_BASE_URL")
+        or os.environ.get("TRIPO_API_BASE_URL")
+        or ""
+    ).strip().rstrip("/")
+    if not url:
+        return None
+    host = urlparse(url).hostname or ""
+    if host.startswith("api.tripo3d."):
+        return f"https://openapi.{host.removeprefix('api.')}"
+    return url.removesuffix("/v2/openapi").removesuffix("/v3")
+
+
+def create_tripo_client(api_key: str) -> TripoClient:
+    """Create an apiv3 client honoring the configured endpoint."""
+    base_url = resolve_tripo_base_url()
+    if base_url:
+        print(f"Using Tripo API base URL: {base_url}")
+    return TripoClient(api_key=api_key, v3_base_url=base_url)
 
 
 async def import_model(file: str) -> str:
@@ -31,10 +58,6 @@ async def import_model(file: str) -> str:
     api_key = os.environ.get("TRIPO_API_KEY")
     if not api_key:
         raise ValueError("TRIPO_API_KEY environment variable is not set")
-    base_url = os.environ.get("TRIPO_API_BASE_URL")
-    if base_url:
-        print(f"Using custom Tripo API base URL: {base_url}")
-        TripoClient.BASE_URL = base_url
 
     file_path = Path(file)
     if not file_path.is_file():
@@ -49,7 +72,7 @@ async def import_model(file: str) -> str:
     print(f"Importing model: {file_path} ({size_mb:.1f} MB)")
     print("Uploading...")
 
-    async with TripoClient(api_key=api_key) as client:
+    async with create_tripo_client(api_key) as client:
         task_id = await client.import_model(str(file_path))
         print(f"Import task submitted: {task_id}")
 
@@ -90,7 +113,7 @@ async def main():
 
     try:
         await import_model(file=args.file)
-    except Exception as e:
+    except (TripoError, OSError, ValueError, RuntimeError) as e:
         print(f"Error: {e}", file=sys.stderr)
         sys.exit(1)
 

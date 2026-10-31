@@ -10,13 +10,40 @@ import os
 import shutil
 import sys
 from pathlib import Path
+from urllib.parse import urlparse
 
 from dotenv import load_dotenv
-from tripo3d import TripoClient, TaskStatus
-
+from tripo3d import TaskStatus, TripoClient, TripoError
 
 SUPPORTED_FORMATS = ["GLTF", "USDZ", "FBX", "OBJ", "STL", "3MF"]
 SUPPORTED_TEXTURE_FORMATS = ["JPEG", "PNG"]
+
+
+def resolve_tripo_base_url() -> str | None:
+    """Resolve the Tripo apiv3 host from the environment.
+
+    Legacy v2 URLs (``https://api.tripo3d.{ai,com}/v2/openapi``) are mapped to
+    their apiv3 host so existing ``.genix.env`` files keep working.
+    """
+    url = (
+        os.environ.get("TRIPO_API_V3_BASE_URL")
+        or os.environ.get("TRIPO_API_BASE_URL")
+        or ""
+    ).strip().rstrip("/")
+    if not url:
+        return None
+    host = urlparse(url).hostname or ""
+    if host.startswith("api.tripo3d."):
+        return f"https://openapi.{host.removeprefix('api.')}"
+    return url.removesuffix("/v2/openapi").removesuffix("/v3")
+
+
+def create_tripo_client(api_key: str) -> TripoClient:
+    """Create an apiv3 client honoring the configured endpoint."""
+    base_url = resolve_tripo_base_url()
+    if base_url:
+        print(f"Using Tripo API base URL: {base_url}")
+    return TripoClient(api_key=api_key, v3_base_url=base_url)
 
 
 async def convert_model(
@@ -54,10 +81,6 @@ async def convert_model(
     api_key = os.environ.get("TRIPO_API_KEY")
     if not api_key:
         raise ValueError("TRIPO_API_KEY environment variable is not set")
-    base_url = os.environ.get("TRIPO_API_BASE_URL")
-    if base_url:
-        print(f"Using custom Tripo API base URL: {base_url}")
-        TripoClient.BASE_URL = base_url
 
     if output_format not in SUPPORTED_FORMATS:
         raise ValueError(
@@ -80,7 +103,7 @@ async def convert_model(
         print("Force symmetry: enabled")
     print("Converting model...")
 
-    async with TripoClient(api_key=api_key) as client:
+    async with create_tripo_client(api_key) as client:
         convert_kwargs = {
             "original_model_task_id": task_id,
             "format": output_format,
@@ -119,11 +142,10 @@ async def convert_model(
         # Find the main model file
         model_file = None
         for model_type in ["model", "pbr_model", "base_model"]:
-            if model_type in downloaded and downloaded[model_type]:
-                file_path = downloaded[model_type]
-                print(f"Downloaded {model_type}: {file_path}")
-                if model_file is None:
-                    model_file = Path(file_path)
+            # apiv3 returns one model file; pbr_model aliases the same path
+            if model_file is None and downloaded.get(model_type):
+                model_file = Path(downloaded[model_type])
+                print(f"Downloaded {model_type}: {model_file}")
 
         for model_type, file_path in downloaded.items():
             if model_type not in ["model", "pbr_model", "base_model"] and file_path:
@@ -235,7 +257,7 @@ async def main():
             texture_format=args.texture_format,
             output_path=args.output,
         )
-    except Exception as e:
+    except (TripoError, OSError, ValueError, RuntimeError) as e:
         print(f"Error: {e}", file=sys.stderr)
         sys.exit(1)
 

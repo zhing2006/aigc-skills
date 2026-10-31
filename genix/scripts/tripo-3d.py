@@ -2,7 +2,7 @@
 Tripo 3D - Text/Image/Multi-view to 3D Model Generation
 
 Supported modes: text-to-3d, image-to-3d, multiview-to-3d
-Supported versions: P1-20260311, Turbo-v1.0-20250506, v1.4-20240625, v2.0-20240919, v2.5-20250123, v3.0-20250812, v3.1-20260211
+Supported versions: v3.1-20260211, v3.0-20250812, v2.5-20250123, P2-20260801, P1-20260311
 Supported output formats: GLTF, USDZ, FBX, OBJ, STL, 3MF
 """
 
@@ -12,34 +12,63 @@ import os
 import shutil
 import sys
 from pathlib import Path
-from typing import Any
+from urllib.parse import urlparse
 
 from dotenv import load_dotenv
-from tripo3d import TripoClient, TaskStatus
-
+from tripo3d import TaskStatus, TripoClient, TripoError
 
 SUPPORTED_VERSIONS = [
-    "P1-20260311",
-    "Turbo-v1.0-20250506",
-    "v1.4-20240625",
-    "v2.0-20240919",
-    "v2.5-20250123",
-    "v3.0-20250812",
     "v3.1-20260211",
-]
-SUPPORTED_MULTIVIEW_VERSIONS = [
-    "P1-20260311",
-    "v2.0-20240919",
-    "v2.5-20250123",
     "v3.0-20250812",
-    "v3.1-20260211",
+    "v2.5-20250123",
+    "P2-20260801",
+    "P1-20260311",
 ]
+P_SERIES_VERSIONS = ["P2-20260801", "P1-20260311"]
+QUAD_VERSIONS = ["v3.1-20260211", "v3.0-20250812", "P2-20260801"]
+# geometry_quality / smart_low_poly need H-series v3.0+
+LEGACY_VERSIONS = ["v2.5-20250123"]
+# Documented face_limit ranges, keyed by (model_version, quad)
+P_SERIES_FACE_LIMITS = {
+    ("P1-20260311", False): (50, 20000),
+    ("P2-20260801", False): (48, 50000),
+    ("P2-20260801", True): (48, 25000),
+}
+# Fixed face_limit ranges for smart_low_poly, keyed by quad
+SMART_LOW_POLY_FACE_LIMITS = {False: (500, 20000), True: (500, 10000)}
 SUPPORTED_FORMATS = ["GLTF", "USDZ", "FBX", "OBJ", "STL", "3MF"]
-SUPPORTED_TEXTURE_QUALITY = ["standard", "detailed"]
+SUPPORTED_TEXTURE_QUALITY = ["standard", "detailed", "extreme"]
 SUPPORTED_GEOMETRY_QUALITY = ["standard", "detailed"]
 DEFAULT_NEGATIVE_PROMPT = "low quality, blurry, deformed, extra limbs, multiple heads"
 MULTIVIEW_ORDER = ("front", "left", "back", "right")
 MISSING_MULTIVIEW_SLOT = "-"
+
+
+def resolve_tripo_base_url() -> str | None:
+    """Resolve the Tripo apiv3 host from the environment.
+
+    Legacy v2 URLs (``https://api.tripo3d.{ai,com}/v2/openapi``) are mapped to
+    their apiv3 host so existing ``.genix.env`` files keep working.
+    """
+    url = (
+        os.environ.get("TRIPO_API_V3_BASE_URL")
+        or os.environ.get("TRIPO_API_BASE_URL")
+        or ""
+    ).strip().rstrip("/")
+    if not url:
+        return None
+    host = urlparse(url).hostname or ""
+    if host.startswith("api.tripo3d."):
+        return f"https://openapi.{host.removeprefix('api.')}"
+    return url.removesuffix("/v2/openapi").removesuffix("/v3")
+
+
+def create_tripo_client(api_key: str) -> TripoClient:
+    """Create an apiv3 client honoring the configured endpoint."""
+    base_url = resolve_tripo_base_url()
+    if base_url:
+        print(f"Using Tripo API base URL: {base_url}")
+    return TripoClient(api_key=api_key, v3_base_url=base_url)
 
 
 def parse_multiview_slot(value: str) -> str | None:
@@ -66,15 +95,65 @@ def validate_multiview_images(
     return normalized
 
 
-async def build_multiview_files(
-    client: Any,
-    images: list[str | None],
-) -> list[dict[str, Any]]:
-    """Serialize four validated multiview slots without shifting omitted views."""
-    return [
-        await client._image_to_file_content(image) if image is not None else {}
-        for image in images
-    ]
+def validate_model_options(
+    model_version: str,
+    texture_quality: str,
+    geometry_quality: str,
+    face_limit: int | None,
+    quad: bool,
+    smart_low_poly: bool,
+) -> None:
+    """Reject option combinations the chosen model does not support."""
+    if model_version not in SUPPORTED_VERSIONS:
+        raise ValueError(
+            f"Unsupported version: {model_version}. Supported: {SUPPORTED_VERSIONS}"
+        )
+    if texture_quality not in SUPPORTED_TEXTURE_QUALITY:
+        raise ValueError(
+            f"Unsupported texture quality: {texture_quality}. "
+            f"Supported: {SUPPORTED_TEXTURE_QUALITY}"
+        )
+    if geometry_quality not in SUPPORTED_GEOMETRY_QUALITY:
+        raise ValueError(
+            f"Unsupported geometry quality: {geometry_quality}. "
+            f"Supported: {SUPPORTED_GEOMETRY_QUALITY}"
+        )
+
+    is_p_series = model_version in P_SERIES_VERSIONS
+    if is_p_series and smart_low_poly:
+        raise ValueError(
+            f"{model_version} does not support --smart-low-poly "
+            "(P-series models are inherently optimized for low-poly)"
+        )
+    if is_p_series and geometry_quality != "standard":
+        raise ValueError(
+            f"{model_version} does not support --geometry-quality (quality is pre-optimized)"
+        )
+    if model_version in LEGACY_VERSIONS and (geometry_quality != "standard" or smart_low_poly):
+        raise ValueError(
+            f"{model_version} does not support --geometry-quality or --smart-low-poly "
+            "(requires v3.0-20250812 or newer)"
+        )
+    if quad and model_version not in QUAD_VERSIONS:
+        raise ValueError(
+            f"--quad is not supported by {model_version}. Supported: {QUAD_VERSIONS}"
+        )
+
+    if face_limit is None:
+        return
+    if is_p_series:
+        limits = P_SERIES_FACE_LIMITS[(model_version, quad)]
+    elif smart_low_poly:
+        limits = SMART_LOW_POLY_FACE_LIMITS[quad]
+    else:
+        return
+    if not limits[0] <= face_limit <= limits[1]:
+        mesh = "quad" if quad else "triangle"
+        mode = "smart low-poly " if smart_low_poly else ""
+        raise ValueError(
+            f"{model_version} {mode}{mesh} face_limit must be between "
+            f"{limits[0]} and {limits[1]}"
+        )
 
 
 async def generate_3d_model(
@@ -88,6 +167,7 @@ async def generate_3d_model(
     face_limit: int | None = None,
     texture: bool = True,
     pbr: bool = True,
+    quad: bool = False,
     smart_low_poly: bool = False,
     enable_image_autofix: bool = False,
     export_uv: bool = True,
@@ -107,11 +187,12 @@ async def generate_3d_model(
             image's left edge, in the right image it points to the right edge
         negative_prompt: Negative prompt (text-to-3d only)
         model_version: Model version to use
-        texture_quality: Texture quality (standard/detailed)
+        texture_quality: Texture quality (standard/detailed/extreme)
         geometry_quality: Geometry quality (standard/detailed)
         face_limit: Maximum number of faces
-        texture: Generate texture
+        texture: Generate texture (False also disables PBR)
         pbr: Generate PBR material
+        quad: Output a quad mesh (forces FBX output)
         smart_low_poly: Generate low-poly meshes with hand-crafted topology
         enable_image_autofix: Optimize input image for better results (image mode only)
         export_uv: Whether to perform UV unwrapping during generation
@@ -124,21 +205,10 @@ async def generate_3d_model(
     api_key = os.environ.get("TRIPO_API_KEY")
     if not api_key:
         raise ValueError("TRIPO_API_KEY environment variable is not set")
-    base_url = os.environ.get("TRIPO_API_BASE_URL")
-    if base_url:
-        print(f"Using custom Tripo API base URL: {base_url}")
-        TripoClient.BASE_URL = base_url
-
-    is_p1 = model_version == "P1-20260311"
 
     # Determine mode
     if images is not None:
         mode = "multiview"
-        if model_version not in SUPPORTED_MULTIVIEW_VERSIONS:
-            raise ValueError(
-                f"Unsupported version for multiview: {model_version}. "
-                f"Supported: {SUPPORTED_MULTIVIEW_VERSIONS}"
-            )
         images = validate_multiview_images(images)
     elif image:
         mode = "image"
@@ -147,36 +217,19 @@ async def generate_3d_model(
     else:
         raise ValueError("Must provide prompt, image, or images")
 
-    if model_version not in SUPPORTED_VERSIONS:
-        raise ValueError(
-            f"Unsupported version: {model_version}. Supported: {SUPPORTED_VERSIONS}"
-        )
-
-    # P1 model parameter validation
-    if is_p1:
-        if smart_low_poly:
-            raise ValueError("P1 model does not support --smart-low-poly (it is inherently optimized for low-poly)")
-        if geometry_quality != "standard":
-            raise ValueError("P1 model does not support --geometry-quality (quality is pre-optimized)")
-        if face_limit is not None and not (48 <= face_limit <= 20000):
-            raise ValueError("P1 model face_limit must be between 48 and 20000")
-
-    if texture_quality not in SUPPORTED_TEXTURE_QUALITY:
-        raise ValueError(
-            f"Unsupported texture quality: {texture_quality}. "
-            f"Supported: {SUPPORTED_TEXTURE_QUALITY}"
-        )
-
-    if not is_p1 and geometry_quality not in SUPPORTED_GEOMETRY_QUALITY:
-        raise ValueError(
-            f"Unsupported geometry quality: {geometry_quality}. "
-            f"Supported: {SUPPORTED_GEOMETRY_QUALITY}"
-        )
+    validate_model_options(
+        model_version, texture_quality, geometry_quality, face_limit, quad, smart_low_poly
+    )
+    is_p_series = model_version in P_SERIES_VERSIONS
 
     if output_format and output_format not in SUPPORTED_FORMATS:
         raise ValueError(
             f"Unsupported format: {output_format}. Supported: {SUPPORTED_FORMATS}"
         )
+
+    # PBR forces texture on the server side, so a texture-less model must drop PBR too
+    if not texture:
+        pbr = False
 
     # Validate input files
     if image:
@@ -198,54 +251,48 @@ async def generate_3d_model(
     if negative_prompt:
         print(f"Negative prompt: {negative_prompt}")
     print(f"Model version: {model_version}")
-    if is_p1:
-        print(f"P1 low-poly mode (face_limit: {face_limit or 'auto'})")
+    if is_p_series:
+        print(f"P-series low-poly mode (face_limit: {face_limit or 'auto'})")
     elif smart_low_poly:
         print(f"Smart low-poly: enabled (face_limit: {face_limit or 'auto'})")
-    print(f"Texture quality: {texture_quality}", end="")
-    if not is_p1:
+    if quad:
+        print("Quad mesh: enabled (output is FBX)")
+    if texture:
+        print(f"Texture quality: {texture_quality}", end="")
+    else:
+        print("Texture: disabled", end="")
+    if not is_p_series:
         print(f", Geometry quality: {geometry_quality}")
     else:
         print()
     print("Generating 3D model...")
 
-    async with TripoClient(api_key=api_key) as client:
-        # Build task data - use create_task directly for full parameter control
-        # (SDK methods don't support P1 model or enable_image_autofix/export_uv params)
-
-        # --- Mode-specific base data ---
-        if mode == "text":
-            task_data = {"type": "text_to_model", "prompt": prompt}
-            if negative_prompt:
-                task_data["negative_prompt"] = negative_prompt
-        elif mode == "image":
-            task_data = {
-                "type": "image_to_model",
-                "file": await client._image_to_file_content(image),
-            }
-            if enable_image_autofix:
-                task_data["enable_image_autofix"] = True
-        else:  # multiview
-            file_tokens = await build_multiview_files(client, images)
-            task_data = {"type": "multiview_to_model", "files": file_tokens}
-
+    async with create_tripo_client(api_key) as client:
         # --- Common params (all models) ---
-        task_data["model_version"] = model_version
-        task_data["texture_quality"] = texture_quality
-        task_data["texture"] = texture
-        task_data["pbr"] = pbr
-        if face_limit is not None:
-            task_data["face_limit"] = face_limit
-        if not export_uv:
-            task_data["export_uv"] = False
+        model_kwargs = {
+            "model_version": model_version,
+            "face_limit": face_limit,
+            "texture": texture,
+            "pbr": pbr,
+            "texture_quality": texture_quality,
+            "quad": quad,
+            "export_uv": export_uv,
+        }
+        # --- Standard (H-series) params, not applicable to P-series ---
+        if not is_p_series:
+            model_kwargs["geometry_quality"] = geometry_quality
+            model_kwargs["smart_low_poly"] = smart_low_poly
 
-        # --- Standard model params (not applicable to P1) ---
-        if not is_p1:
-            task_data["geometry_quality"] = geometry_quality
-            if smart_low_poly:
-                task_data["smart_low_poly"] = True
-
-        task_id = await client.create_task(task_data)
+        if mode == "text":
+            task_id = await client.text_to_model(
+                prompt=prompt, negative_prompt=negative_prompt, **model_kwargs
+            )
+        elif mode == "image":
+            task_id = await client.image_to_model(
+                image=image, enable_image_autofix=enable_image_autofix, **model_kwargs
+            )
+        else:  # multiview: omitted slots stay None so views keep their positions
+            task_id = await client.multiview_to_model(images=images, **model_kwargs)
 
         print(f"Task submitted: {task_id}")
 
@@ -294,13 +341,10 @@ async def generate_3d_model(
         # Find the main model file (prefer: model > pbr_model > base_model)
         model_file = None
         for model_type in ["model", "pbr_model", "base_model"]:
-            if model_type in downloaded and downloaded[model_type]:
-                file_path = downloaded[model_type]
-                print(f"Downloaded {model_type}: {file_path}")
-                if model_file is None:
-                    model_file = Path(file_path)
-            elif model_type in downloaded:
-                pass  # Key exists but no file
+            # apiv3 returns one model file; pbr_model aliases the same path
+            if model_file is None and downloaded.get(model_type):
+                model_file = Path(downloaded[model_type])
+                print(f"Downloaded {model_type}: {model_file}")
 
         # Print any other downloaded files
         for model_type, file_path in downloaded.items():
@@ -312,6 +356,13 @@ async def generate_3d_model(
             if output_path:
                 # User specified output path
                 final_path = Path(output_path)
+                if final_path.suffix.lower() != model_file.suffix.lower():
+                    print(
+                        f"Warning: the downloaded model is {model_file.suffix.upper()[1:]} "
+                        f"but is being saved as {final_path.name}; use a "
+                        f"'{model_file.suffix}' extension to match the actual format",
+                        file=sys.stderr,
+                    )
             else:
                 # Generate default name based on mode
                 if mode == "text":
@@ -388,20 +439,27 @@ async def main():
         type=str,
         default="standard",
         choices=SUPPORTED_TEXTURE_QUALITY,
-        help="Texture quality (default: standard)",
+        help="Texture quality (default: standard; extreme = 8K textures, extra credits)",
     )
     parser.add_argument(
         "--geometry-quality",
         type=str,
         default="standard",
         choices=SUPPORTED_GEOMETRY_QUALITY,
-        help="Geometry quality (default: standard)",
+        help="Geometry quality (default: standard; v3.0+ H-series only)",
     )
     parser.add_argument(
         "--face-limit",
         type=int,
         default=None,
-        help="Maximum number of faces",
+        help="Maximum number of faces (P1: 50~20000; P2: 48~50000, quad 48~25000; "
+        "smart low-poly: 500~20000, quad 500~10000)",
+    )
+    parser.add_argument(
+        "--quad",
+        action="store_true",
+        help="Output a quad mesh instead of triangles (forces FBX output; "
+        f"supported: {', '.join(QUAD_VERSIONS)})",
     )
     parser.add_argument(
         "--format",
@@ -409,12 +467,12 @@ async def main():
         default=None,
         choices=SUPPORTED_FORMATS,
         dest="output_format",
-        help="Output format for conversion (default: keep original GLB)",
+        help="Output format for conversion (default: keep original GLB, or FBX with --quad)",
     )
     parser.add_argument(
         "--smart-low-poly",
         action="store_true",
-        help="Generate low-poly meshes with hand-crafted topology (face_limit should be 1000~20000)",
+        help="Generate low-poly meshes with hand-crafted topology (v3.0+ H-series only)",
     )
     parser.add_argument(
         "--enable-image-autofix",
@@ -429,7 +487,7 @@ async def main():
     parser.add_argument(
         "--no-texture",
         action="store_true",
-        help="Do not generate texture",
+        help="Do not generate texture (also disables PBR)",
     )
     parser.add_argument(
         "--no-pbr",
@@ -440,7 +498,8 @@ async def main():
         "-o", "--output",
         type=str,
         default=None,
-        help="Output file path (default: text_to_3d.glb / image_to_3d.glb / multiview_to_3d.glb)",
+        help="Output file path (default: text_to_3d.glb / image_to_3d.glb / "
+        "multiview_to_3d.glb; .fbx with --quad)",
     )
 
     args = parser.parse_args()
@@ -469,13 +528,14 @@ async def main():
             face_limit=args.face_limit,
             texture=not args.no_texture,
             pbr=not args.no_pbr,
+            quad=args.quad,
             smart_low_poly=args.smart_low_poly,
             enable_image_autofix=args.enable_image_autofix,
             export_uv=not args.no_export_uv,
             output_format=args.output_format,
             output_path=args.output,
         )
-    except Exception as e:
+    except (TripoError, OSError, ValueError, RuntimeError) as e:
         print(f"Error: {e}", file=sys.stderr)
         sys.exit(1)
 

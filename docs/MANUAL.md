@@ -1017,6 +1017,11 @@ Best for: Game assets, product visualization, character models, 3D printing
 > "Generate a 3D model from these 4 angles of my character design"
 > (attach front, left, back, right images)
 
+#### Quad Mesh with P2
+
+> "Generate a low-poly wooden chair with the P2 model as a quad mesh"
+> (P2-20260801 outputs native quad topology as FBX, ready for rigging and subdivision)
+
 #### Export to Different Formats
 
 > "Create a 3D model of a simple chair and export it as FBX for Unity"
@@ -1041,11 +1046,12 @@ Best for: Game assets, product visualization, character models, 3D printing
 
 **Supported Options**:
 
-- Models: `v3.1-20260211` (latest, default), `v3.0-20250812`, `v2.5-20250123`, `P1-20260311` (low-poly), `Turbo-v1.0-20250506` (fast)
-- Quality: `standard` or `detailed` (for texture and geometry)
+- Models: `v3.1-20260211` (latest, default), `v3.0-20250812`, `v2.5-20250123`, `P2-20260801` (low-poly with quad output), `P1-20260311` (low-poly)
+- Quality: texture `standard`/`detailed`/`extreme` (8K), geometry `standard`/`detailed`
+- Quad Mesh: native quad topology on v3.0+, v3.1 and P2 (output is FBX)
 - Output Formats: `GLB` (default), `GLTF`, `FBX`, `OBJ`, `STL`, `USDZ`, `3MF`
 - Face Limit: Control polygon count for game-ready models
-- Rigging: 8 skeleton types (biped/quadruped/hexapod/octopod/avian/serpentine/aquatic/others), Tripo or Mixamo spec, 16 preset animations (idle/walk/run/jump/slash/shoot etc.)
+- Rigging: 8 skeleton types (biped/quadruped/hexapod/octopod/avian/serpentine/aquatic/others), Tripo/Mixamo/ActorCore/Unity/Unreal/VRM spec, 16 preset animations (idle/walk/run/jump/slash/shoot etc.); the rig model is picked automatically from the skeleton type
 - Segmentation: granularity `simple`/`balanced`/`detailed`, optional reference image guidance
 
 **Tips for Best Results**:
