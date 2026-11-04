@@ -34,6 +34,8 @@
   - [Volcengine 文字转语音](#volcengine-文字转语音)
   - [Volcengine 音色设计](#volcengine-音色设计)
   - [Volcengine 音色克隆](#volcengine-音色克隆)
+- [语音转文字](#语音转文字)
+  - [ElevenLabs Text Scribe](#elevenlabs-text-scribe)
 - [音乐生成](#音乐生成)
   - [ElevenLabs Music](#elevenlabs-music)
   - [Google Lyria Music](#google-lyria-music)
@@ -232,6 +234,12 @@ MINIMAX_API_BASE = "https://api.minimaxi.com"                     # 可选
 - **GPT Image 2.5**：`gpt-image-2.5-flare` 成为 OpenAI 图像的新默认模型——质量高于 `gpt-image-2`，延迟约为其一半；`gpt-image-2.5-sunburst` 则面向精确编辑与主体保持。两者沿用最高 4K 的自定义尺寸，并正式支持透明背景
 - **`xhigh` 与 `max` 质量档**：在 `high` 之上新增两档，用于小字与高密度版面，仅 2.5 模型可用。更慢、每张消耗更多 token；脚本现在会打印每次调用的 token 用量
 
+### v0.5.14 新功能
+
+- **ElevenLabs Text Scribe**：仅使用 `scribe_v2` 批量转写音频/视频；支持本地文件或 HTTPS 媒体地址，输出含时间戳与说话人 ID 的 JSON，或 UTF-8 纯文本
+- **识别控制**：自动语言检测或语言提示、说话人区分、音频事件标记、词级/字符级时间戳，以及可选的付费关键词提示
+- **安装**：复用 `ELEVENLABS_API_KEY`；安装脚本要求 `elevenlabs>=2.54.0`。更新源代码后需重新安装技能，才能同步已安装的副本
+
 ---
 
 ## 技能概览
@@ -250,6 +258,7 @@ MINIMAX_API_BASE = "https://api.minimaxi.com"                     # 可选
 | Sora | OpenAI | 文字、图片 | 视频 | 电影级视频生成 |
 | Sound Effects | ElevenLabs | 文字 | 音频 | 音效、环境音 |
 | Text-to-Speech | ElevenLabs | 文字 | 音频 | 语音旁白、对话 |
+| Text Scribe | ElevenLabs | 音频、视频、HTTPS 媒体地址 | JSON、文字 | Scribe v2 转写、时间戳、说话人区分 |
 | 文字转语音 | DashScope | 文字 | 音频 | 中文/多语言语音、自定义音色 |
 | 音色设计 | DashScope | 文字 | 音色 | AI 设计自定义音色 |
 | 音色克隆 | DashScope | 音频 | 音色 | 从音频样本克隆音色 |
@@ -271,7 +280,7 @@ MINIMAX_API_BASE = "https://api.minimaxi.com"                     # 可选
 3. **生成内容**：使用优化后的参数调用对应技能生成内容
 4. **报告结果**：告诉你输出文件的位置
 
-你只需要用自然语言描述需求，AI 会自动优化提示词以获得最佳效果。
+你只需要用自然语言描述需求，AI 会自动优化生成任务的提示词以获得最佳效果。语音转文字会保留原始录音及识别内容，除非另有要求，否则不进行提示词改写、翻译或总结。
 
 ---
 
@@ -926,6 +935,42 @@ alpha 通道是原生生成的，而非事后抠图，所以玻璃、烟雾、�
 - 其他：降噪、音量归一化控制、试听文本
 
 **计费提示**：`下单` 和 `续费` 会购买/延长付费音色实例，直接从火山引擎账户扣费。后付费自定义音色首次调用合成即视为"转正"并收取音色槽位费。
+
+---
+
+## 语音转文字
+
+### ElevenLabs Text Scribe
+
+最适合：会议录音、访谈、视频台词、多语言音频转写
+
+#### 转写录音
+
+> "使用 Scribe v2 转写这段会议录音，保留说话人 ID 和词级时间戳，保存为 JSON"
+> （附上音频或视频文件）
+
+#### 保存纯文本
+
+> "把这段视频中的语音转换成 UTF-8 文本文件，不要标记声音事件"
+
+**支持的选项**：
+
+- 模型：仅 `scribe_v2`（批量转写，不包含实时版或医疗版）
+- 输入：非空且小于 5 GB 的本地音频/视频，或可访问的 HTTPS 媒体地址
+- 语言：默认自动检测，或通过 `--language-code zh` / `en` 等 ISO-639 代码提示语言
+- 说话人：默认开启区分；`--num-speakers 1-32` 设置预计人数上限，`--no-diarize` 关闭说话人标记
+- 音频事件：默认标记，可用 `--no-tag-audio-events` 关闭
+- 时间戳：`--timestamps-granularity word`（默认）或 `character`
+- 关键词：重复使用 `--keyterm "术语"` 提高专有词识别率（最多 1,000 个，每个 1-50 字符、最多 5 个词；API 加收 20%，超过 100 个关键词时最低按 20 秒计费）
+- 输出：`-f json`（默认，含时间戳/说话人的结构化结果）或 `-f txt`（仅识别文本）；`-o` 指定路径，默认 `transcript.<format>`
+- 认证：复用项目 `.genix.env` 中的 `ELEVENLABS_API_KEY`
+
+```bash
+{python} {skill_dir}/scripts/elevenlabs-text-scribe.py "interview.wav" --language-code zh --num-speakers 2 -o "output/interview.json"
+{python} {skill_dir}/scripts/elevenlabs-text-scribe.py "scene.mp4" --no-tag-audio-events -f txt -o "scene.txt"
+```
+
+该操作会将录音上传至 ElevenLabs（或发送媒体 URL）。转写不需要改写提示词，也不会自动翻译、总结或润色原话；不包含 SRT/VTT 导出或实时麦克风输入。维护测试应使用离线模拟，未经授权不得消耗转写额度。完整限制和示例见[技能参考文档](../genix/references/elevenlabs-text-scribe.md)。
 
 ---
 

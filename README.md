@@ -18,7 +18,7 @@ AIGC generation skills for Claude Code and similar AI tools.
 | **Video** | DashScope HappyHorse | Text-to-Video, Image-to-Video, Reference-to-Video, Video Edit (physically realistic) |
 | **Video** | Google Veo | Text-to-Video, Image-to-Video |
 | **Video** | OpenAI Sora | Text-to-Video, Image-to-Video |
-| **Audio** | ElevenLabs | Text-to-Speech (Eleven v4 / v4 Turbo), Sound Effects |
+| **Audio** | ElevenLabs | Text-to-Speech (Eleven v4 / v4 Turbo), Sound Effects, Speech-to-Text (Scribe v2) |
 | **Audio** | DashScope Qwen-Audio-TTS 3.0 | WebSocket Text-to-Speech, Voice Design, Voice Clone |
 | **Audio** | Volcengine | Text-to-Speech (streaming, voice instructions, dialects), Voice Design, Voice Clone, Voice Management |
 | **Music** | ElevenLabs | Text-to-Music (instrumental/vocal) |
@@ -172,6 +172,11 @@ MINIMAX_API_BASE = "https://api.minimaxi.com"                     # Optional
 - "Generate sound effects of rain on a window"
 - "Create a text-to-speech audio saying 'Hello World'"
 
+**Speech-to-Text:**
+
+- "Transcribe this meeting recording with Scribe v2 and save speaker IDs and timestamps as JSON"
+- "Convert the speech in this video to a plain text file"
+
 **Music Generation:**
 
 - "Create a calm piano melody, 30 seconds, instrumental"
@@ -186,7 +191,7 @@ MINIMAX_API_BASE = "https://api.minimaxi.com"                     # Optional
 - "Create a wooden chair 3D model and export as FBX"
 - "Use P1 model to generate a low-poly medieval sword with 3000 faces for game use"
 
-The AI will automatically select the appropriate skill and optimize your prompt following best practices for best results.
+The AI will automatically select the appropriate skill and optimize generation prompts following best practices. Transcription preserves the supplied audio/video and recognized wording instead of rewriting a prompt.
 
 ## License
 

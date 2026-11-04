@@ -1,6 +1,6 @@
 ---
 name: genix
-description: Generate and edit images, videos, audio, music, and 3D assets with major AIGC providers, including DashScope Qwen Image 3.0. Use for media generation, image editing, multi-image fusion, speech, music, video, or 3D requests.
+description: Generate and edit images, videos, audio, music, and 3D assets, and transcribe audio/video with ElevenLabs Scribe v2. Use for media generation, image editing, multi-image fusion, speech, speech-to-text, transcription, music, video, or 3D requests.
 license: Apache 2.0. LICENSE.txt has complete terms
 metadata:
   version: "0.5"
@@ -22,9 +22,9 @@ The `{python}` placeholder in commands refers to the Genix virtual environment P
 
 1. **Select generation method**: Choose the appropriate method based on user request. If not specified, use the first method listed for that content type
 2. **Read reference file**: Read the corresponding reference file for the selected method
-3. **Rewrite prompt**: Transform the user's input into an optimized prompt following the "Prompt Best Practices" section in the reference file
-4. **Generate**: Run the script with the optimized prompt and parameters as instructed in the reference file
-5. **Report result**: Tell the user where the generated file was saved. Do not read the generated file content
+3. **Prepare input**: For generation, optimize the prompt following the reference file's "Prompt Best Practices". For transcription, use the supplied audio/video unchanged; do not rewrite, translate, or invent speech
+4. **Run**: Run the script with the input and parameters as instructed in the reference file
+5. **Report result**: Tell the user where the output file was saved. Do not read generated media; read transcript text only when the user asks to view or process it
 
 ## Image Generation Skills
 
@@ -43,6 +43,10 @@ The `{python}` placeholder in commands refers to the Genix virtual environment P
 - [Volcengine Voice Clone](references/volcengine-voice-clone.md)
 - [ElevenLabs Sound Effects](references/elevenlabs-sound-effect.md)
 - [ElevenLabs Text to Speech (v4 / v4 Turbo)](references/elevenlabs-text-speech.md)
+
+## Speech-to-Text Skills
+
+- [ElevenLabs Text Scribe (Scribe v2)](references/elevenlabs-text-scribe.md)
 
 ## Video Generation Skills
 

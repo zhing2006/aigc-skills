@@ -34,6 +34,8 @@ This manual provides detailed instructions for installing and using the Genix AI
   - [Volcengine Text-to-Speech](#volcengine-text-to-speech)
   - [Volcengine Voice Design](#volcengine-voice-design)
   - [Volcengine Voice Clone](#volcengine-voice-clone)
+- [Speech-to-Text](#speech-to-text)
+  - [ElevenLabs Text Scribe](#elevenlabs-text-scribe)
 - [Music Generation](#music-generation)
   - [ElevenLabs Music](#elevenlabs-music)
   - [Google Lyria Music](#google-lyria-music)
@@ -232,6 +234,12 @@ The environment file has been renamed from `.env` to `.genix.env` to avoid confl
 - **GPT Image 2.5**: `gpt-image-2.5-flare` is the new default OpenAI image model — higher quality than `gpt-image-2` at about half the latency — and `gpt-image-2.5-sunburst` is available for precision editing and subject preservation. Both take the same custom sizes up to 4K and fully support transparent backgrounds
 - **`xhigh` and `max` Quality**: Two tiers above `high` for fine print and dense layouts, on the 2.5 models only. Slower and more tokens per image; the script now prints the token usage of every call
 
+### New Features in v0.5.14
+
+- **ElevenLabs Text Scribe**: Batch audio/video transcription with `scribe_v2` only. Accepts local files or HTTPS media URLs and saves JSON with timestamps/speaker IDs, or plain UTF-8 text
+- **Recognition Controls**: Automatic language detection or language hints, speaker diarization, audio-event tagging, word/character timing and optional paid keyterm prompting
+- **Setup**: Reuses `ELEVENLABS_API_KEY`; setup/install scripts require `elevenlabs>=2.54.0`. Reinstall skills after updating the source to refresh installed copies
+
 ---
 
 ## Skills Overview
@@ -250,6 +258,7 @@ The environment file has been renamed from `.env` to `.genix.env` to avoid confl
 | Sora | OpenAI | Text, Image | Video | Cinematic video generation |
 | Sound Effects | ElevenLabs | Text | Audio | Sound effects, ambient sounds |
 | Text-to-Speech | ElevenLabs | Text | Audio | Voice narration, dialogue |
+| Text Scribe | ElevenLabs | Audio, Video, HTTPS media URL | JSON, Text | Scribe v2 transcription, timestamps and speaker diarization |
 | Text-to-Speech | DashScope | Text | Audio | Chinese/multilingual TTS, custom voices |
 | Voice Design | DashScope | Text | Voice | AI-designed custom voices |
 | Voice Clone | DashScope | Audio | Voice | Clone voices from audio samples |
@@ -271,7 +280,7 @@ When you make a generation request, the AI assistant will:
 3. **Generate the content** using the selected skill with optimized parameters
 4. **Report the result** with the output file location
 
-You can provide simple, natural language requests - the AI will automatically enhance your prompt for best results.
+You can provide simple, natural language requests - the AI will automatically enhance generation prompts for best results. For speech-to-text, the supplied recording and recognized wording are preserved without prompt rewriting, translation or summarization unless separately requested.
 
 ---
 
@@ -926,6 +935,42 @@ Best for: Cloning real voices (Voice Clone 2.0), managing purchased voice instan
 - Extras: denoising, volume normalization control, demo preview text
 
 **Billing Note**: `Order` and `Renew` purchase/extend paid voice instances and are billed to your Volcengine account. For postpaid custom speaker IDs, the first synthesis call activates the voice and bills the slot fee.
+
+---
+
+## Speech-to-Text
+
+### ElevenLabs Text Scribe
+
+Best for: Meeting recordings, interviews, video dialogue and multilingual audio transcription
+
+#### Transcribe a Recording
+
+> "Use Scribe v2 to transcribe this meeting recording, keeping speaker IDs and word timestamps in JSON"
+> (attach an audio or video file)
+
+#### Save Plain Text
+
+> "Convert the speech in this video to a UTF-8 text file, without sound-event tags"
+
+**Supported Options**:
+
+- Model: `scribe_v2` only (batch, not realtime or medical)
+- Input: Local audio/video files (non-empty, under 5 GB) or accessible HTTPS media URLs
+- Language: Auto-detected, or supply `--language-code zh` / `en` / another ISO-639 code
+- Speakers: Diarization on by default; `--num-speakers 1-32` sets an expected maximum, `--no-diarize` disables speaker annotation
+- Audio events: Tagged by default; disable with `--no-tag-audio-events`
+- Timing: `--timestamps-granularity word` (default) or `character`
+- Keyterms: Repeat `--keyterm "term"` for specialist vocabulary (up to 1,000 terms, each 1-50 characters and at most 5 words; 20% API surcharge, with a 20-second minimum billable duration above 100 terms)
+- Output: `-f json` (default, structured result including timestamps and speakers) or `-f txt` (recognized text only); `-o` sets the path, default `transcript.<format>`
+- Authentication: Existing `ELEVENLABS_API_KEY` in the project's `.genix.env`
+
+```bash
+{python} {skill_dir}/scripts/elevenlabs-text-scribe.py "interview.wav" --language-code zh --num-speakers 2 -o "output/interview.json"
+{python} {skill_dir}/scripts/elevenlabs-text-scribe.py "scene.mp4" --no-tag-audio-events -f txt -o "scene.txt"
+```
+
+This uploads the recording to ElevenLabs (or sends its URL). No translation, summary, SRT/VTT export or realtime microphone input is performed. For maintenance, use offline tests rather than spending transcription credits without authorization. See the [full reference](../genix/references/elevenlabs-text-scribe.md) for limits and examples.
 
 ---
 

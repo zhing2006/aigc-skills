@@ -55,7 +55,7 @@ The project integrates with multiple AIGC APIs (configured via `.env`):
 - **Volcengine** (`volcengine-python-sdk[ark]` + raw HTTP OpenSpeech v3) - Image generation (Seedream), Video generation (Seedance 2.5 / 2.0), Speech synthesis / Voice Clone / Voice Design (Doubao Seed-TTS 2.0)
 - **Alibaba Bailian / DashScope** (`dashscope` + native HTTP) - Image generation/editing (Qwen Image 3.0), Text-to-Speech, and Video generation (Wan 3.0 all-in-one reference, HappyHorse)
 - **MiniMax** (raw HTTP video generation V2) - Video generation (Hailuo-03 / `MiniMax-H3`, 2K with native audio)
-- **ElevenLabs** (`elevenlabs`) - Audio, Speech, and Music generation
+- **ElevenLabs** (`elevenlabs`) - Audio, Speech, and Music generation; Speech-to-Text with Scribe v2
 - **Tripo** (`tripo3d`) - 3D model generation, rigging, segmentation, and completion
 
 ### Current Skill Capabilities (genix)
@@ -63,6 +63,7 @@ The project integrates with multiple AIGC APIs (configured via `.env`):
 - **Image**: Text-to-Image, Image-to-Image, Multi-Image Fusion (Google Gemini, OpenAI GPT, Volcengine Seedream, DashScope Qwen Image 3.0)
 - **Video**: Text-to-Video, Image-to-Video, Audio-to-Video, Multi-modal Reference, Document/Webpage-to-Video (Volcengine Seedance, DashScope Wan 3.0, MiniMax Hailuo, DashScope HappyHorse, Google Veo, OpenAI Sora)
 - **Audio**: Sound Effects, Text-to-Speech, Voice Design, Voice Clone (ElevenLabs, DashScope, Volcengine)
+- **Transcription**: Audio/Video-to-Text (ElevenLabs Scribe v2), JSON/TXT output, timestamps, speaker diarization, keyterm prompting
 - **Music**: Text-to-Music with vocals or instrumental (ElevenLabs, Google Lyria)
 - **3D Model**: Text-to-3D, Image-to-3D, Multiview-to-3D, Rigging & Animation, Segmentation, Completion (Tripo)
 
