@@ -223,6 +223,17 @@ Any readable format works — a short sentence, a descriptive paragraph, a JSON-
    - Framing: `"full body visible, feet included"`, `"tight head-and-shoulders portrait"`
    - Gaze and interaction: `"looking straight into the camera"`, `"holding the mug with both hands"`
 
+### Avoiding Grainy, Dirty and Cluttered Output
+
+GPT Image models, 2.5 included, tend to return images that look grainy and dirty (speckles, grime, muddy shadows) or cluttered (every corner filled with small detail competing for attention). Most of it comes from the prompt: when asked for detail, texture or cinematic drama, the model fills every pixel. A higher quality tier does not fix this; change the wording first.
+
+1. **Drop the words that invite texture.** `film grain`, `grainy`, `gritty`, `analog`, `weathered`, `worn`, `scuffed`, `grime`, `dust`, `smoke`, `haze`, `particles`, `ultra-detailed`, `hyper-detailed`, `micro details`, `intricate textures`, `realistic texture`, `8K`, `masterpiece`. The worst combination is cinematic + ultra-detailed + film grain. A still from a cinematic trailer is fine as a style; just do not pile texture words on top of it.
+2. **Cut the element count, not the subject's identity.** Keep the scene to the subject plus a few large background shapes, and name what must not appear (`"no birds, no flags, no statues, no other people"`): the model fills empty space on its own. While trimming, keep the props that make the subject recognizable listed explicitly, or they disappear along with the clutter.
+3. **Tell the model where the detail goes.** Add this sentence verbatim: `"The main subject should have refined and precise details. Keep the background clean, simple, low-noise, and secondary."` Then name the few places that get fine detail and describe everything else as large smooth surfaces. Render the background as `"large, simple, softly out-of-focus shapes"`.
+4. **Describe a clean finish in positive terms.** `"smooth, clean surfaces; fabric folds shaped by large soft gradients; crisp, clean edges; low texture density; clean color grading, smooth tonal transitions"`. For shadows, `"deep, clean shadows"` or `"deep but never muddy"`.
+5. **Close with a short blacklist.** `"No grain, no speckles, no dirty texture, no dust or particles, no smoke, no haze, no harsh glow, no oversharpening."` On 2.5, negative wording alone has little effect; it backs up steps 1-4 but cannot replace them.
+6. **Fix the prompt and regenerate.** When the grain comes from the wording, editing the dirty image keeps its defects, and chains of edits drift and can add new artifacts (a fine scale-like grid has been reported on 2.5). Correct the prompt and generate again from scratch.
+
 ### Text Rendering Tips
 
 - Put the exact wording in quotes: `"the sign reads 'Fresh and clean'"`; use CAPS if it should be uppercase
