@@ -970,7 +970,7 @@ alpha 通道是原生生成的，而非事后抠图，所以玻璃、烟雾、�
 {python} {skill_dir}/scripts/elevenlabs-text-scribe.py "scene.mp4" --no-tag-audio-events -f txt -o "scene.txt"
 ```
 
-该操作会将录音上传至 ElevenLabs（或发送媒体 URL）。转写不需要改写提示词，也不会自动翻译、总结或润色原话；不包含 SRT/VTT 导出或实时麦克风输入。维护测试应使用离线模拟，未经授权不得消耗转写额度。完整限制和示例见[技能参考文档](../genix/references/elevenlabs-text-scribe.md)。
+该操作会将录音上传至 ElevenLabs（或发送媒体 URL）。转写不需要改写提示词，也不会自动翻译、总结或润色原话；不包含 SRT/VTT 导出或实时麦克风输入。完整限制和示例见[技能参考文档](../genix/references/elevenlabs-text-scribe.md)。
 
 ---
 

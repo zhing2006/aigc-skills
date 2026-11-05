@@ -66,7 +66,7 @@ Unlike generation, transcription does **not** require prompt rewriting. Preserve
 4. Supply exact names, brands or specialist terms with repeated `--keyterm` flags only when helpful. Up to 1,000 terms are accepted; each must be 1-50 characters and at most 5 words. `<`, `>`, `{`, `}`, `[`, `]` and backslashes are not supported. The service performs final normalization and validation.
 5. Keyterms incur a **20% surcharge** on base transcription cost. More than 100 keyterms also impose a minimum billable duration of 20 seconds per request. Check current official pricing before large jobs.
 6. Use JSON for downstream editing, alignment or speaker analysis. Report the saved path; read the transcript only when the user asks to view or process it.
-7. For integration maintenance and testing, use offline mocks. Do not upload private recordings, spend API credits or retry billable jobs without user authorization. A request to implement the skill is not permission to transcribe test media.
+7. Do not upload private recordings, spend API credits or retry billable jobs without user authorization.
 
 ## Examples
 

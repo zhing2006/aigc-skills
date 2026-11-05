@@ -970,7 +970,7 @@ Best for: Meeting recordings, interviews, video dialogue and multilingual audio 
 {python} {skill_dir}/scripts/elevenlabs-text-scribe.py "scene.mp4" --no-tag-audio-events -f txt -o "scene.txt"
 ```
 
-This uploads the recording to ElevenLabs (or sends its URL). No translation, summary, SRT/VTT export or realtime microphone input is performed. For maintenance, use offline tests rather than spending transcription credits without authorization. See the [full reference](../genix/references/elevenlabs-text-scribe.md) for limits and examples.
+This uploads the recording to ElevenLabs (or sends its URL). No translation, summary, SRT/VTT export or realtime microphone input is performed. See the [full reference](../genix/references/elevenlabs-text-scribe.md) for limits and examples.
 
 ---
 

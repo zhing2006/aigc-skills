@@ -239,7 +239,7 @@ The current script sends one `voice_id` per Text-to-Speech request. Writing `Spe
 
 ### Validation and Paid Calls
 
-For documentation or code maintenance, use local checks or mocked requests. Do not spend API credits on samples, comparisons, or retries without explicit user authorization covering that work. A request to update the integration is not a request to synthesize audio. When generation is authorized, stay within the requested scope and provide links to every output for listening.
+Do not spend API credits on samples, comparisons, or retries without explicit user authorization covering that work. When generation is authorized, stay within the requested scope and provide links to every output for listening.
 
 ## Voice Search Best Practices
 
