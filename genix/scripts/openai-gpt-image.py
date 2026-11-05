@@ -2,27 +2,37 @@
 OpenAI GPT Image - Text/Image to Image Generation
 
 Supported models:
-  - gpt-image-2.5-flare (default): fastest model for high-quality everyday
-    generation. OpenAI's recommended default; higher quality than gpt-image-2
-    at roughly half the latency, same token rates.
-  - gpt-image-2.5-sunburst: most capable model for generation and editing;
-    use it when editing precision matters most. Slower than flare.
-  - openai/gpt-image-2.5-flare, openai/gpt-image-2.5-sunburst: prefixed
-    variants for compatible API gateways; sent to the API unchanged.
-  - gpt-image-2: previous generation, still supported.
+  - gpt-image-2.6-flare (default): fast iteration. OpenAI reports image
+    generation about 50% faster than 2.5, at the same token rates.
+  - gpt-image-2.6-sunburst: detailed visual work; keeps details more consistent
+    from one edit to the next. Slower than flare.
+  - gpt-image-2.5-flare, gpt-image-2.5-sunburst: previous generation, still
+    supported.
+  - openai/<2.5 or 2.6 model>: prefixed variants for compatible API gateways;
+    sent to the API unchanged.
+  - gpt-image-2: older generation, still supported.
   - gpt-image-1.5, gpt-image-1, gpt-image-1-mini: deprecated by OpenAI
     (shutdown 2026-12-01 / 2026-10-23 / 2026-12-01, replacement gpt-image-2).
 Supported sizes:
   - gpt-image-1.x: 1024x1024, 1536x1024 (landscape), 1024x1536 (portrait), auto
-  - gpt-image-2 / gpt-image-2.5: any WxH where both edges are multiples of 16,
+  - gpt-image-2 / 2.5 / 2.6: any WxH where both edges are multiples of 16,
     the long:short ratio is at most 3:1, the long edge is at most 3840, and the
     total pixel count is between 655,360 and 8,294,400. Above 2560x1440 is
     experimental. "auto" (default) lets the routing layer decide.
-Supported quality: auto, high, medium, low; xhigh and max on gpt-image-2.5 only
+Supported quality: auto, high, medium, low; xhigh and max on gpt-image-2.5 / 2.6
 Max input images: 16 (for image edit)
 
+gpt-image-2.6 only:
+  - complexity (low / medium / high, server default high): how much the model
+    plans before rendering, independent of quality.
+  - output_format=svg: text-to-image only, n=1, static vector XML.
+  - output_format=gif: text-to-image only, with frame_count and
+    frame_duration_ms. Both SVG and GIF may require preview access.
+Markup-guided edits (--markup) work on gpt-image-2.5 and 2.6: a transparent PNG
+annotation layer, the same size as the first input image.
+
 Notes:
-  - gpt-image-2 and gpt-image-2.5 do not accept input_fidelity (always high).
+  - gpt-image-2, 2.5 and 2.6 do not accept input_fidelity (always high).
   - background=transparent / opaque are fully supported on gpt-image-2.5. On
     gpt-image-2, transparent is still a preview (since 2026-08). Transparent
     output requires output_format png or webp.
@@ -50,9 +60,17 @@ MODEL_GPT_IMAGE_2_5_FLARE = "gpt-image-2.5-flare"
 MODEL_GPT_IMAGE_2_5_SUNBURST = "gpt-image-2.5-sunburst"
 MODEL_OPENAI_GPT_IMAGE_2_5_FLARE = "openai/gpt-image-2.5-flare"
 MODEL_OPENAI_GPT_IMAGE_2_5_SUNBURST = "openai/gpt-image-2.5-sunburst"
-DEFAULT_MODEL = MODEL_GPT_IMAGE_2_5_FLARE
+MODEL_GPT_IMAGE_2_6_FLARE = "gpt-image-2.6-flare"
+MODEL_GPT_IMAGE_2_6_SUNBURST = "gpt-image-2.6-sunburst"
+MODEL_OPENAI_GPT_IMAGE_2_6_FLARE = "openai/gpt-image-2.6-flare"
+MODEL_OPENAI_GPT_IMAGE_2_6_SUNBURST = "openai/gpt-image-2.6-sunburst"
+DEFAULT_MODEL = MODEL_GPT_IMAGE_2_6_FLARE
 
 SUPPORTED_MODELS = [
+    MODEL_GPT_IMAGE_2_6_FLARE,
+    MODEL_GPT_IMAGE_2_6_SUNBURST,
+    MODEL_OPENAI_GPT_IMAGE_2_6_FLARE,
+    MODEL_OPENAI_GPT_IMAGE_2_6_SUNBURST,
     MODEL_GPT_IMAGE_2_5_FLARE,
     MODEL_GPT_IMAGE_2_5_SUNBURST,
     MODEL_OPENAI_GPT_IMAGE_2_5_FLARE,
@@ -62,16 +80,24 @@ SUPPORTED_MODELS = [
     "gpt-image-1",
     "gpt-image-1-mini",
 ]
-# gpt-image-2.5 exclusives: quality xhigh / max
 GPT_IMAGE_2_5_MODELS = {
     MODEL_GPT_IMAGE_2_5_FLARE,
     MODEL_GPT_IMAGE_2_5_SUNBURST,
     MODEL_OPENAI_GPT_IMAGE_2_5_FLARE,
     MODEL_OPENAI_GPT_IMAGE_2_5_SUNBURST,
 }
-GPT_IMAGE_2_5_ONLY_QUALITY = {"xhigh", "max"}
+# gpt-image-2.6 exclusives: complexity, SVG and GIF output
+GPT_IMAGE_2_6_MODELS = {
+    MODEL_GPT_IMAGE_2_6_FLARE,
+    MODEL_GPT_IMAGE_2_6_SUNBURST,
+    MODEL_OPENAI_GPT_IMAGE_2_6_FLARE,
+    MODEL_OPENAI_GPT_IMAGE_2_6_SUNBURST,
+}
+# Shared by 2.5 and 2.6: quality xhigh / max and markup-guided edits
+FLARE_SUNBURST_MODELS = GPT_IMAGE_2_5_MODELS | GPT_IMAGE_2_6_MODELS
+FLARE_SUNBURST_ONLY_QUALITY = {"xhigh", "max"}
 # Models that share gpt-image-2's arbitrary WxH size rules
-ARBITRARY_SIZE_MODELS = GPT_IMAGE_2_5_MODELS | {MODEL_GPT_IMAGE_2}
+ARBITRARY_SIZE_MODELS = FLARE_SUNBURST_MODELS | {MODEL_GPT_IMAGE_2}
 # OpenAI shutdown dates; the replacement for all three is gpt-image-2
 DEPRECATED_MODELS = {
     "gpt-image-1": "2026-10-23",
@@ -80,9 +106,29 @@ DEPRECATED_MODELS = {
 }
 GPT_IMAGE_1_X_SIZES = ["1024x1024", "1536x1024", "1024x1536", "auto"]
 SUPPORTED_QUALITY = ["auto", "max", "xhigh", "high", "medium", "low"]
-SUPPORTED_FORMATS = ["png", "jpeg", "webp"]
+SUPPORTED_COMPLEXITY = ["low", "medium", "high"]
+SUPPORTED_FORMATS = ["png", "jpeg", "webp", "gif", "svg"]
+# Generation-only formats exclusive to gpt-image-2.6
+GPT_IMAGE_2_6_ONLY_FORMATS = ("gif", "svg")
 SUPPORTED_BACKGROUNDS = ["auto", "transparent", "opaque"]
 MAX_INPUT_IMAGES = 16
+
+# The API requires an SVG author model.
+DEFAULT_SVG_MODEL = "gpt-6.1-sol"
+SVG_REASONING_EFFORTS = ["none", "minimal", "low", "medium", "high", "xhigh", "max"]
+
+# GIF frame bounds. OpenAI's guide says frame_count 2-64 and frame_duration_ms
+# 20-2000; SDK 3.46 says frame_count 2-16 with no duration floor. Only the
+# shared lower bounds are enforced here; the API rejects anything else.
+GIF_MIN_FRAMES = 2
+GIF_MIN_FRAME_DURATION_MS = 1
+
+# Markup annotation layer limits
+MARKUP_MAX_PIXELS = 16_777_216
+MARKUP_MAX_BYTES = 50 * 1024 * 1024
+# EXIF orientations that rotate the image by 90 degrees (swap width and height)
+EXIF_ORIENTATION_TAG = 0x0112
+EXIF_ROTATED_ORIENTATIONS = {5, 6, 7, 8}
 
 # gpt-image-2 / gpt-image-2.5 size constraints (see module docstring)
 GPT_IMAGE_2_EDGE_MULTIPLE = 16
@@ -99,7 +145,14 @@ ALPHA_OPAQUE_THRESHOLD = 250
 ALPHA_FORMATS = ("png", "webp")
 
 JPEG_SUFFIXES = (".jpg", ".jpeg")
-SUFFIX_TO_FORMAT = {".png": "png", ".jpg": "jpeg", ".jpeg": "jpeg", ".webp": "webp"}
+SUFFIX_TO_FORMAT = {
+    ".png": "png",
+    ".jpg": "jpeg",
+    ".jpeg": "jpeg",
+    ".webp": "webp",
+    ".gif": "gif",
+    ".svg": "svg",
+}
 
 
 def validate_size(model: str, size: str) -> None:
@@ -124,7 +177,7 @@ def validate_size(model: str, size: str) -> None:
 def validate_gpt_image_2_size(model: str, size: str) -> None:
     """Validate an explicit WxH size against the gpt-image-2 family's constraints.
 
-    gpt-image-2.5-flare and gpt-image-2.5-sunburst share these rules with
+    The 2.5 and 2.6 Flare / Sunburst models share these rules with
     gpt-image-2; `model` is only used to label the error messages.
     """
     # No leniency on whitespace: the size string is forwarded to the API verbatim,
@@ -214,6 +267,52 @@ def clip_alpha(image_bytes: bytes, output_format: str) -> bytes:
         return buffer.getvalue()
 
 
+def validate_markup(markup_path: str, first_image_path: str) -> None:
+    """
+    Check a markup annotation layer against OpenAI's documented requirements.
+
+    The layer must be a PNG with transparent pixels whose size matches the first
+    input image after EXIF orientation; both stay within 16,777,216 pixels and
+    the layer file within 50 MB.
+    """
+    from PIL import Image
+
+    path = Path(markup_path)
+    if not path.exists():
+        raise FileNotFoundError(f"Markup file not found: {markup_path}")
+    if path.stat().st_size > MARKUP_MAX_BYTES:
+        raise ValueError(f"Markup file exceeds {MARKUP_MAX_BYTES // (1024 * 1024)} MB: {markup_path}")
+
+    with Image.open(path) as overlay:
+        if overlay.format != "PNG":
+            raise ValueError(f"Markup must be a PNG annotation layer, got {overlay.format}: {markup_path}")
+        overlay_size = overlay.size
+        min_alpha, _ = overlay.convert("RGBA").getchannel("A").getextrema()
+        if min_alpha == 255:
+            raise ValueError(
+                f"Markup must have transparent pixels: {markup_path} is fully opaque. "
+                f"Draw the annotations on a transparent layer."
+            )
+
+    with Image.open(first_image_path) as base:
+        width, height = base.size
+        if base.getexif().get(EXIF_ORIENTATION_TAG, 1) in EXIF_ROTATED_ORIENTATIONS:
+            width, height = height, width
+
+    for label, (w, h) in (("First input image", (width, height)), ("Markup", overlay_size)):
+        if w * h > MARKUP_MAX_PIXELS:
+            raise ValueError(
+                f"{label} is {w}x{h} ({w * h:,} pixels); markup edits allow at most "
+                f"{MARKUP_MAX_PIXELS:,} pixels."
+            )
+
+    if overlay_size != (width, height):
+        raise ValueError(
+            f"Markup size {overlay_size[0]}x{overlay_size[1]} must match the first input "
+            f"image ({width}x{height} after EXIF orientation)."
+        )
+
+
 async def generate_image(
     prompt: str,
     images: list[str] | None = None,
@@ -225,6 +324,12 @@ async def generate_image(
     n: int = 1,
     output_path: str | None = None,
     normalize_alpha: bool = False,
+    complexity: str | None = None,
+    frame_count: int | None = None,
+    frame_duration_ms: int | None = None,
+    markup: str | None = None,
+    svg_model: str | None = None,
+    svg_reasoning: str | None = None,
 ) -> list[Path]:
     """
     Generate image(s) using OpenAI GPT Image API.
@@ -232,21 +337,33 @@ async def generate_image(
     Args:
         prompt: Text prompt for image generation (max 32000 characters)
         images: List of local image file paths for editing (max 16)
-        model: Model to use (gpt-image-2.5-flare, gpt-image-2.5-sunburst,
-               gpt-image-2, gpt-image-1.5, gpt-image-1, gpt-image-1-mini).
-               Both 2.5 models also accept an openai/ prefix, sent unchanged.
+        model: Model to use (gpt-image-2.6-flare, gpt-image-2.6-sunburst,
+               gpt-image-2.5-flare, gpt-image-2.5-sunburst, gpt-image-2,
+               gpt-image-1.5, gpt-image-1, gpt-image-1-mini). The 2.5 and 2.6
+               models also accept an openai/ prefix, sent unchanged.
         size: Output size. "auto" (default) omits the param so the model decides.
               For gpt-image-1.x: 1024x1024, 1536x1024, 1024x1536, auto.
-              For gpt-image-2 / gpt-image-2.5: any WxH within the documented
+              For gpt-image-2 / 2.5 / 2.6: any WxH within the documented
               constraints (both edges multiples of 16, ratio 1:3-3:1, long edge
               <= 3840, 655,360-8,294,400 pixels).
         quality: Image quality (auto, high, medium, low; xhigh and max on
-                 gpt-image-2.5 only)
-        output_format: Output format (png, jpeg, webp)
+                 gpt-image-2.5 / 2.6 only)
+        output_format: Output format (png, jpeg, webp; gif and svg on
+                       gpt-image-2.6 text-to-image only)
         background: Background type (auto, transparent, opaque)
-        n: Number of images to generate (1-10)
+        n: Number of images to generate (1-10; SVG requires 1)
         output_path: Output file path (optional)
         normalize_alpha: Clip near-opaque alpha (252-254) back to 255
+        complexity: Planning effort before rendering (low, medium, high;
+                    gpt-image-2.6 only). None omits it (server default high).
+        frame_count: GIF frame count (GIF output only; server default 9)
+        frame_duration_ms: GIF delay per frame in ms (GIF output only;
+                           server default 200)
+        markup: Transparent PNG annotation layer for the first input image
+                (edit mode, gpt-image-2.5 / 2.6 only)
+        svg_model: Text model that authors the SVG from the reference image
+                   (the API requires one; None uses DEFAULT_SVG_MODEL)
+        svg_reasoning: Reasoning effort for the SVG author (None uses its default)
 
     Returns:
         List of paths to generated image files
@@ -267,14 +384,66 @@ async def generate_image(
     if quality not in SUPPORTED_QUALITY:
         raise ValueError(f"Unsupported quality: {quality}. Supported: {SUPPORTED_QUALITY}")
 
-    if quality in GPT_IMAGE_2_5_ONLY_QUALITY and model not in GPT_IMAGE_2_5_MODELS:
+    if quality in FLARE_SUNBURST_ONLY_QUALITY and model not in FLARE_SUNBURST_MODELS:
         raise ValueError(
-            f"Quality '{quality}' is only supported by {sorted(GPT_IMAGE_2_5_MODELS)}; "
+            f"Quality '{quality}' is only supported by {sorted(FLARE_SUNBURST_MODELS)}; "
             f"{model} tops out at 'high'."
         )
 
+    if complexity is not None:
+        if complexity not in SUPPORTED_COMPLEXITY:
+            raise ValueError(
+                f"Unsupported complexity: {complexity}. Supported: {SUPPORTED_COMPLEXITY}"
+            )
+        if model not in GPT_IMAGE_2_6_MODELS:
+            raise ValueError(
+                f"Complexity is only supported by {sorted(GPT_IMAGE_2_6_MODELS)}, not {model}."
+            )
+
     if output_format not in SUPPORTED_FORMATS:
         raise ValueError(f"Unsupported format: {output_format}. Supported: {SUPPORTED_FORMATS}")
+
+    if output_format in GPT_IMAGE_2_6_ONLY_FORMATS:
+        if model not in GPT_IMAGE_2_6_MODELS:
+            raise ValueError(
+                f"{output_format.upper()} output is only supported by "
+                f"{sorted(GPT_IMAGE_2_6_MODELS)}, not {model}."
+            )
+        if images:
+            raise ValueError(
+                f"{output_format.upper()} output is only available for text-to-image; "
+                f"drop -i/--images."
+            )
+        if output_format == "svg" and n != 1:
+            raise ValueError("SVG output requires -n 1.")
+
+    if output_format == "svg":
+        svg_model = svg_model or DEFAULT_SVG_MODEL
+        if svg_reasoning is not None and svg_reasoning not in SVG_REASONING_EFFORTS:
+            raise ValueError(
+                f"Unsupported SVG reasoning effort: {svg_reasoning}. Supported: {SVG_REASONING_EFFORTS}"
+            )
+    elif svg_model or svg_reasoning:
+        raise ValueError("--svg-model and --svg-reasoning require --format svg.")
+
+    if output_format != "gif" and (frame_count is not None or frame_duration_ms is not None):
+        raise ValueError("--frame-count and --frame-duration-ms require --format gif.")
+    if frame_count is not None and frame_count < GIF_MIN_FRAMES:
+        raise ValueError(f"Invalid frame count: {frame_count}. At least {GIF_MIN_FRAMES} frames are required.")
+    if frame_duration_ms is not None and frame_duration_ms < GIF_MIN_FRAME_DURATION_MS:
+        raise ValueError(f"Invalid frame duration: {frame_duration_ms} ms. Must be positive.")
+
+    if markup:
+        if not images:
+            raise ValueError("--markup requires edit mode: pass the image to edit with -i.")
+        if model not in FLARE_SUNBURST_MODELS:
+            raise ValueError(
+                f"Markup-guided edits are only supported by {sorted(FLARE_SUNBURST_MODELS)}, "
+                f"not {model}."
+            )
+        if not Path(images[0]).exists():
+            raise FileNotFoundError(f"Image file not found: {images[0]}")
+        validate_markup(markup, images[0])
 
     if background not in SUPPORTED_BACKGROUNDS:
         raise ValueError(f"Unsupported background: {background}. Supported: {SUPPORTED_BACKGROUNDS}")
@@ -287,7 +456,7 @@ async def generate_image(
 
     # Transparent background requires png or webp
     if background == "transparent" and output_format not in ALPHA_FORMATS:
-        raise ValueError("Transparent background requires png or webp format, not jpeg")
+        raise ValueError(f"Transparent background requires png or webp format, not {output_format}")
 
     # The output extension is used verbatim, so reconcile it with --format here:
     # a .jpg name would strip the alpha channel in many viewers.
@@ -323,11 +492,19 @@ async def generate_image(
 
     # Print info before generation
     print(f"Prompt: {prompt}")
-    print(f"Generating {n} image(s) ({model}, {size}, {quality})...")
+    details = [model, size, quality, output_format]
+    if complexity:
+        details.append(f"complexity={complexity}")
+    if markup:
+        details.append("markup")
+    if svg_model:
+        details.append(f"svg author={svg_model}" + (f"/{svg_reasoning}" if svg_reasoning else ""))
+    print(f"Generating {n} image(s) ({', '.join(details)})...")
 
     output_files: list[Path] = []
 
-    # Build kwargs; omit `size` when auto so the server default applies.
+    # Build kwargs; omit `size` when auto and the 2.6 options when unset so the
+    # server defaults apply (and older models never see them).
     common_kwargs: dict = {
         "model": model,
         "prompt": prompt,
@@ -338,35 +515,62 @@ async def generate_image(
     }
     if size != "auto":
         common_kwargs["size"] = size
+    if complexity:
+        common_kwargs["complexity"] = complexity
+    if frame_count is not None:
+        common_kwargs["frame_count"] = frame_count
+    if frame_duration_ms is not None:
+        common_kwargs["frame_duration_ms"] = frame_duration_ms
+    if output_format == "svg":
+        svg_options: dict = {"model": svg_model}
+        if svg_reasoning:
+            svg_options["reasoning"] = {"effort": svg_reasoning}
+        common_kwargs["svg"] = svg_options
 
     if images:
         # Image edit mode
         image_files = []
-        for image_path in images:
-            path = Path(image_path)
-            if not path.exists():
-                raise FileNotFoundError(f"Image file not found: {image_path}")
-            image_files.append(open(path, "rb"))
-
+        markup_file = None
         try:
+            for image_path in images:
+                path = Path(image_path)
+                if not path.exists():
+                    raise FileNotFoundError(f"Image file not found: {image_path}")
+                image_files.append(open(path, "rb"))
+            edit_kwargs = dict(common_kwargs)
+            if markup:
+                markup_file = open(markup, "rb")
+                edit_kwargs["markup"] = markup_file
+
             response = await client.images.edit(
                 image=image_files if len(image_files) > 1 else image_files[0],
-                **common_kwargs,
+                **edit_kwargs,
             )
         finally:
             for f in image_files:
                 f.close()
+            if markup_file is not None:
+                markup_file.close()
     else:
         # Text to image mode
         response = await client.images.generate(**common_kwargs)
 
-    # Billing is per token and OpenAI's cost calculator does not cover
-    # gpt-image-2.5, so surface the actual consumption.
+    # Billing is per token and OpenAI's cost calculator does not cover the
+    # Flare / Sunburst models, so surface the actual consumption.
     usage = getattr(response, "usage", None)
     if usage is not None:
         print(
             f"Tokens: input={getattr(usage, 'input_tokens', '?')}, "
             f"output={getattr(usage, 'output_tokens', '?')}"
+        )
+    # SVG output is authored by a separate model, billed at its own rates.
+    svg_usage = getattr(response, "svg_usage", None)
+    if svg_usage is not None:
+        print(
+            f"SVG author tokens ({getattr(svg_usage, 'model', '?')}): "
+            f"input={getattr(svg_usage, 'input_tokens', '?')}, "
+            f"output={getattr(svg_usage, 'output_tokens', '?')}, "
+            f"reasoning={getattr(svg_usage, 'reasoning_tokens', '?')}"
         )
 
     # Save generated images. The API may return either b64_json or url depending
@@ -431,10 +635,11 @@ async def main():
         default=DEFAULT_MODEL,
         choices=SUPPORTED_MODELS,
         help=(
-            f"Model to use (default: {DEFAULT_MODEL}). gpt-image-2.5-flare is the "
-            f"fast everyday model, gpt-image-2.5-sunburst the most capable one for "
-            f"precise edits. Both accept an openai/ prefix for compatible API "
-            f"gateways (sent unchanged); gpt-image-1.x are deprecated by OpenAI"
+            f"Model to use (default: {DEFAULT_MODEL}). Flare is the fast model, "
+            f"Sunburst the most capable one for precise edits; 2.6 is the current "
+            f"generation, 2.5 the previous one. The 2.5 and 2.6 models accept an "
+            f"openai/ prefix for compatible API gateways (sent unchanged); "
+            f"gpt-image-1.x are deprecated by OpenAI"
         ),
     )
     parser.add_argument(
@@ -444,7 +649,7 @@ async def main():
         help=(
             "Output size (default: auto - omit to let model decide). "
             "gpt-image-1.x accepts: 1024x1024, 1536x1024, 1024x1536, auto. "
-            "gpt-image-2 and gpt-image-2.5 accept any WIDTHxHEIGHT with both edges "
+            "gpt-image-2, 2.5 and 2.6 accept any WIDTHxHEIGHT with both edges "
             "multiples of 16, ratio 1:3-3:1, long edge <= 3840, and "
             "655,360-8,294,400 total pixels."
         ),
@@ -455,8 +660,19 @@ async def main():
         default="auto",
         choices=SUPPORTED_QUALITY,
         help=(
-            "Image quality (default: auto). xhigh and max are only accepted by "
-            "gpt-image-2.5-flare / gpt-image-2.5-sunburst; other models top out at high"
+            "Image quality (default: auto). xhigh and max are only accepted by the "
+            "2.5 and 2.6 Flare / Sunburst models; other models top out at high"
+        ),
+    )
+    parser.add_argument(
+        "--complexity",
+        type=str,
+        default=None,
+        choices=SUPPORTED_COMPLEXITY,
+        help=(
+            "How much the model plans before rendering, independent of quality "
+            "(gpt-image-2.6 only; omitted by default, server default high). "
+            "low suits focused edits, high dense text and complex layouts"
         ),
     )
     parser.add_argument(
@@ -465,7 +681,47 @@ async def main():
         default="png",
         choices=SUPPORTED_FORMATS,
         dest="output_format",
-        help="Output format (default: png)",
+        help=(
+            "Output format (default: png). gif and svg are gpt-image-2.6 "
+            "text-to-image only; svg requires -n 1"
+        ),
+    )
+    parser.add_argument(
+        "--frame-count",
+        type=int,
+        default=None,
+        help="GIF frame count (--format gif only; server default 9)",
+    )
+    parser.add_argument(
+        "--frame-duration-ms",
+        type=int,
+        default=None,
+        help="GIF delay per frame in milliseconds (--format gif only; server default 200)",
+    )
+    parser.add_argument(
+        "--svg-model",
+        type=str,
+        default=None,
+        help=(
+            "Text model that writes the SVG from the reference image, billed at its "
+            f"own token rates (--format svg only; default: {DEFAULT_SVG_MODEL})"
+        ),
+    )
+    parser.add_argument(
+        "--svg-reasoning",
+        type=str,
+        default=None,
+        choices=SVG_REASONING_EFFORTS,
+        help="Reasoning effort for the SVG author (default: the author model's default)",
+    )
+    parser.add_argument(
+        "--markup",
+        type=str,
+        default=None,
+        help=(
+            "Transparent PNG annotation layer marking where to edit the first -i "
+            "image; same size as that image (gpt-image-2.5 / 2.6 edit mode only)"
+        ),
     )
     parser.add_argument(
         "-b", "--background",
@@ -509,6 +765,12 @@ async def main():
             n=args.number,
             output_path=args.output,
             normalize_alpha=args.normalize_alpha,
+            complexity=args.complexity,
+            frame_count=args.frame_count,
+            frame_duration_ms=args.frame_duration_ms,
+            markup=args.markup,
+            svg_model=args.svg_model,
+            svg_reasoning=args.svg_reasoning,
         )
     except Exception as e:
         print(f"Error: {e}", file=sys.stderr)

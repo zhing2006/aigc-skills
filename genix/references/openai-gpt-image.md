@@ -6,6 +6,7 @@ Text-to-Image and Image-to-Image generation using OpenAI's GPT Image models.
 
 - [Usage](#usage)
 - [Supported Models](#supported-models)
+- [GPT Image 2.6 Features](#gpt-image-26-features)
 - [Model-Specific Notes](#model-specific-notes)
 - [Prompt Best Practices](#prompt-best-practices)
 - [Examples](#examples)
@@ -28,36 +29,45 @@ Text-to-Image and Image-to-Image generation using OpenAI's GPT Image models.
 | Option | Default | Description |
 | ------ | ------- | ----------- |
 | `-i`, `--images` | None | Input image file paths for editing (max 16) |
-| `-m`, `--model` | `gpt-image-2.5-flare` | Model to use |
+| `-m`, `--model` | `gpt-image-2.6-flare` | Model to use |
 | `-s`, `--size` | `auto` | Output size (`auto` omits the param so the model decides) |
-| `-q`, `--quality` | `auto` | Image quality (`xhigh` / `max` only on gpt-image-2.5) |
-| `-f`, `--format` | `png` | Output format |
+| `-q`, `--quality` | `auto` | Image quality (`xhigh` / `max` only on gpt-image-2.5 / 2.6) |
+| `--complexity` | omitted (server default `high`) | Planning before rendering: `low` / `medium` / `high` (gpt-image-2.6 only) |
+| `-f`, `--format` | `png` | Output format (`gif` / `svg` only on gpt-image-2.6 text-to-image) |
+| `--frame-count` | omitted (server default `9`) | GIF frame count (`-f gif` only) |
+| `--frame-duration-ms` | omitted (server default `200`) | GIF delay per frame in ms (`-f gif` only) |
+| `--svg-model` | `gpt-6.1-sol` | Text model that writes the SVG (`-f svg` only) |
+| `--svg-reasoning` | author model's default | SVG author reasoning: `none` / `minimal` / `low` / `medium` / `high` / `xhigh` / `max` (`-f svg` only) |
+| `--markup` | None | Transparent PNG annotation layer marking where to edit the first `-i` image (gpt-image-2.5 / 2.6) |
 | `-b`, `--background` | `auto` | Background type (`transparent` requires png or webp) |
 | `--normalize-alpha` | off | Clip near-opaque alpha (252-254) back to 255 (png/webp only) |
-| `-n`, `--number` | `1` | Number of images to generate (1-10) |
+| `-n`, `--number` | `1` | Number of images to generate (1-10; `-f svg` requires 1) |
 | `-o`, `--output` | `generated_image.png` | Output file path |
 
 ## Supported Models
 
 | Model | Positioning | Notes |
 | ----- | ----------- | ----- |
-| `gpt-image-2.5-flare` | **Default.** Fastest model for high-quality everyday generation | OpenAI's "default choice for most applications": higher quality than `gpt-image-2` at roughly half the latency, same token rates. The small model of the 2.5 pair, optimized for speed |
-| `gpt-image-2.5-sunburst` | Most capable model for generation and editing | For workflows where editing precision and subject preservation matter most. The base model of the 2.5 pair, optimized for quality; slower than flare |
+| `gpt-image-2.6-flare` | **Default.** Fast iteration | OpenAI reports image generation about 50% faster than 2.5, from about 6 seconds per image, at the same token rates. Adds `complexity`, SVG and GIF output |
+| `gpt-image-2.6-sunburst` | Detailed visual work and precise edits | Keeps details more consistent from one edit to the next at `medium` / `high` quality. Same new features as 2.6 Flare; slower than Flare |
+| `gpt-image-2.5-flare` | Previous generation, fast | Still supported, with dated snapshots (`-2026-09-08`) and Batch API access, which 2.6 does not have yet |
+| `gpt-image-2.5-sunburst` | Previous generation, most capable | Still supported. Supports `xhigh` / `max` and markup like 2.6, but not `complexity`, SVG or GIF |
 | `gpt-image-2` | Previous generation | Still supported, not deprecated. Text rendering, multilingual, neutral color fidelity, custom sizes up to 4K. Transparent background is preview-only here |
 | `gpt-image-1.5` | Deprecated | Shutdown 2026-12-01; OpenAI's replacement is `gpt-image-2`. Last model with configurable `input_fidelity` |
 | `gpt-image-1` | Deprecated | Shutdown 2026-10-23; replacement `gpt-image-2` |
 | `gpt-image-1-mini` | Deprecated | Shutdown 2026-12-01; replacement `gpt-image-2` |
 
-Both 2.5 models were released on 2026-09-08 (snapshot suffix `-2026-09-08`). The script accepts the aliases only, which track OpenAI's latest snapshot. It prints a warning when a deprecated model is used.
+Both 2.6 models were released on 2026-11-04 and have no dated snapshot yet; both 2.5 models were released on 2026-09-08 (snapshot suffix `-2026-09-08`). The script accepts the aliases only, which track OpenAI's latest snapshot. It prints a warning when a deprecated model is used.
 
-For compatible API gateways that require a provider prefix, the script also accepts `openai/gpt-image-2.5-flare` and `openai/gpt-image-2.5-sunburst`. These variants use the same size and quality validation as their unprefixed counterparts, including `xhigh` / `max`. The full model name is sent to the API unchanged; configure `OPENAI_API_BASE` and `OPENAI_API_KEY` for a gateway that supports it.
+For compatible API gateways that require a provider prefix, the script also accepts `openai/gpt-image-2.6-flare`, `openai/gpt-image-2.6-sunburst`, `openai/gpt-image-2.5-flare` and `openai/gpt-image-2.5-sunburst`. These variants use the same validation as their unprefixed counterparts, including `xhigh` / `max` and the 2.6-only options. The full model name is sent to the API unchanged; configure `OPENAI_API_BASE` and `OPENAI_API_KEY` for a gateway that supports it.
 
-**Note**: If the user does not specify a model, use `gpt-image-2.5-flare` as default.
+**Note**: If the user does not specify a model, use `gpt-image-2.6-flare` as default.
 
 ### Choosing between Flare and Sunburst
 
-- **Flare** when speed matters: drafts, social and creator content, many variations (`-n`), thumbnails, high-volume runs. It already beats `gpt-image-2` on quality, so it is the no-regret upgrade from the previous default.
+- **Flare** when speed matters: drafts, social and creator content, many variations (`-n`), thumbnails, high-volume runs.
 - **Sunburst** when the result has to be right: production campaign creative, polished product imagery, precise multi-turn edits, complex multi-reference composites, fine print detail.
+- **2.6 or 2.5**: prefer 2.6 — same price, faster, and the only generation with `complexity`, SVG and GIF. Fall back to 2.5 when a pinned dated snapshot or the Batch API is required, or when a 2.5 workflow already meets the bar and its output must not change.
 - **Migrating a `gpt-image-2` workflow**: if the current output already meets the bar, try Flare first and confirm that quality holds while latency drops. If `gpt-image-2` falls short on a complex use case, try Sunburst first; once it passes, run Flare with the same prompt and inputs and only switch if quality stays acceptable.
 - The same `quality` label does not mean the same image quality or response time across models. Compare with the quality held constant, then tune.
 
@@ -70,9 +80,9 @@ For compatible API gateways that require a provider prefix, the script also acce
 - `1024x1536` - Portrait
 - `auto` - Let the model decide
 
-### gpt-image-2 and gpt-image-2.5
+### gpt-image-2, 2.5 and 2.6
 
-`gpt-image-2`, `gpt-image-2.5-flare` and `gpt-image-2.5-sunburst` share the same rules. Accepts `auto` (default) or any custom `WIDTHxHEIGHT` that satisfies all of:
+`gpt-image-2` and the 2.5 / 2.6 Flare and Sunburst models share the same rules. Accepts `auto` (default) or any custom `WIDTHxHEIGHT` that satisfies all of:
 
 | Constraint | Value |
 | ---------- | ----- |
@@ -90,13 +100,13 @@ The script omits `size` from the API call when it's `auto`, so the default just 
 ## Supported Quality
 
 - `auto` - Automatically select best quality (default)
-- `max` - Highest tier (gpt-image-2.5 only; slowest, most tokens)
-- `xhigh` - One tier above high (gpt-image-2.5 only)
+- `max` - Highest tier (gpt-image-2.5 / 2.6 only; slowest, most tokens)
+- `xhigh` - One tier above high (gpt-image-2.5 / 2.6 only)
 - `high` - High quality
 - `medium` - Medium quality
 - `low` - Low quality
 
-`xhigh` and `max` exist only on `gpt-image-2.5-flare` / `gpt-image-2.5-sunburst` (including their `openai/` variants); the script rejects them on every other model.
+`xhigh` and `max` exist only on the 2.5 and 2.6 Flare / Sunburst models (including their `openai/` variants); the script rejects them on every other model.
 
 **Note**: If the user does not specify quality, use `auto` as default.
 
@@ -105,13 +115,16 @@ The script omits `size` from the API call when it's `auto`, so the default just 
 1. Pick the model first (see above), then tune quality. When comparing models, hold `quality` constant.
 2. If the output falls short, step up one tier at a time. Once it passes, try a lower tier to see whether latency can be recovered.
 3. Reserve `xhigh` / `max` for a specific unmet requirement (fine print, dense infographics, packaging text) that still fits the latency budget. A higher tier is not guaranteed to improve every prompt.
-4. Billing is per output token and higher tiers use more tokens per image. Token rates for 2.5 match `gpt-image-2`, but OpenAI's `gpt-image-2` cost calculator does not estimate 2.5 consumption. The script prints `Tokens: input=..., output=...` after each call — relay it when cost matters.
+4. Billing is per output token and higher tiers use more tokens per image. Token rates for 2.5 and 2.6 match `gpt-image-2`, but OpenAI's `gpt-image-2` cost calculator does not estimate their consumption. The script prints `Tokens: input=..., output=...` after each call — relay it when cost matters.
+5. On 2.6, `complexity` is a separate knob from `quality`; see [Complexity](#complexity).
 
 ## Supported Formats
 
 - `png` - PNG format (default, supports transparency)
 - `jpeg` - JPEG format
 - `webp` - WebP format (supports transparency)
+- `gif` - Animated GIF (gpt-image-2.6 text-to-image only; see [Animated GIF](#animated-gif))
+- `svg` - Static vector SVG (gpt-image-2.6 text-to-image only; see [SVG](#svg))
 
 ## Supported Backgrounds
 
@@ -119,7 +132,7 @@ The script omits `size` from the API call when it's `auto`, so the default just 
 - `transparent` - Transparent background (requires png or webp)
 - `opaque` - Solid background
 
-`gpt-image-2.5-flare` and `gpt-image-2.5-sunburst` support `opaque` and `transparent` as a regular feature, on both text-to-image and image edit. On `gpt-image-2`, transparent output is still a preview (since 2026-08-20). `gpt-image-1.5` and `gpt-image-1` support it too but are scheduled for shutdown. The alpha channel is built into generation rather than cut out afterwards, so it holds up better on glass, smoke, and fine strands of hair than a background-removal tool would.
+`gpt-image-2.5-flare` and `gpt-image-2.5-sunburst` support `opaque` and `transparent` as a regular feature, on both text-to-image and image edit. The 2.6 models return transparent output too (verified on 2.6 Flare in this skill). On `gpt-image-2`, transparent output is still a preview (since 2026-08-20). `gpt-image-1.5` and `gpt-image-1` support it too but are scheduled for shutdown. The alpha channel is built into generation rather than cut out afterwards, so it holds up better on glass, smoke, and fine strands of hair than a background-removal tool would.
 
 ### Prompting for transparency
 
@@ -133,6 +146,8 @@ Two issues are widely reported during the `gpt-image-2` preview (community-repor
 2. **Grey halo at the edges.** The RGB layer under the cutout carries a grey border slightly wider than the alpha mask. This is *not* fixed by `--normalize-alpha`. If it shows up, either re-run with a prompt that puts a deliberate outline on the subject, or erode the alpha mask by 1-2px in an image editor.
 
 **Workflow requirement for `gpt-image-2`**: before running the script with `-m gpt-image-2 -b transparent`, tell the user about both defects and ask whether to add `--normalize-alpha`. Do not enable it silently.
+
+**gpt-image-2.6**: the near-opaque defect has been observed on 2.6 Flare in this skill (a solid sticker came back with max alpha 254). Add `--normalize-alpha` to transparent runs on 2.6 up front; it is a no-op when the output already contains a 255 pixel or is translucent by design, so it is safe to leave on. Still check the delivered file as below, and watch for the grey edge halo, which the flag does not fix.
 
 **gpt-image-2.5**: OpenAI lists transparent output as a regular (non-preview) feature on both 2.5 models and early adopters report cleaner cutouts, but whether the two preview defects above are gone has not yet been confirmed in this skill. Do not add `--normalize-alpha` up front. Run the alpha check below on the first transparent result. The defect is present only when the subject should contain solid areas *and* the max alpha lands in 250-254: then clip the existing file in place (see below) instead of regenerating, tell the user the defect persists on 2.5, and add `--normalize-alpha` to further transparent runs in the same session. A max alpha below 250 is not the defect — the artwork is deliberately translucent.
 
@@ -159,21 +174,72 @@ Passing an RGBA image to `-i` and asking the model to preserve the see-through a
 
 The output extension is used verbatim, so `-b transparent -o sticker.jpg` is rejected. Use a `.png` or `.webp` path. A mismatch between `--format` and the output extension (e.g. `-f webp -o out.png`) only prints a warning — the bytes written match `--format`, not the filename.
 
+## GPT Image 2.6 Features
+
+### Complexity
+
+`--complexity` sets how much the model plans before rendering. It is separate from `--quality`, which controls rendering, and has no separate fee. Only the 2.6 models accept it; the script rejects it on every other model.
+
+| Level | Use for |
+| ----- | ------- |
+| `low` | Focused edits: swapping a background, changing a sign, a single label |
+| `medium` | Scenes with several elements or constraints |
+| `high` | Server default when omitted. Dense text, complex layouts, relationships between many objects |
+
+Higher complexity adds latency and can introduce unwanted changes, so compare results for the task. Leave it omitted unless there is a reason: for a quick edit, try `low`; if a dense layout falls apart, the default `high` is already in effect and the next knob is `quality`.
+
+### Markup-Guided Edits
+
+`--markup PATH` passes an annotation layer that shows *where* a change goes; the prompt says *what* changes. Works on the 2.5 and 2.6 Flare / Sunburst models, in edit mode only.
+
+- The layer is a PNG with transparent pixels, the same width and height as the **first** `-i` image (after EXIF orientation). Additional `-i` images are references.
+- Limits: at most 16,777,216 pixels for the first image and for the layer; the layer file at most 50 MB. The script checks all of this before the request.
+- Draw bold outlines, arrows or fills in a saturated color (red works well). The marks themselves are not painted into the result.
+- Refer to the marks in the prompt: `"Add a small yellow sun inside the circled area. Keep everything else unchanged."`
+- If the user describes a region instead of supplying a layer, build one with Pillow:
+  `{python} -c "from PIL import Image, ImageDraw; w,h=Image.open('photo.png').size; o=Image.new('RGBA',(w,h),(0,0,0,0)); ImageDraw.Draw(o).rectangle((x0,y0,x1,y1), outline=(255,0,0,255), width=10); o.save('markup.png')"`
+  replacing `x0,y0,x1,y1` with the region's pixel box.
+- With `-s auto`, the edited image may come back larger than the input (a 1024x640 input returned 1586x992 in testing). Pass the input size with `-s` when the output must match it and the size meets the constraints above.
+
+### Animated GIF
+
+`-f gif` returns an animated GIF. 2.6 text-to-image only; GIF edits are not supported.
+
+- `--frame-count`: server default 9. OpenAI's guide documents 2-64 frames and SDK 3.46 documents 2-16, so stay within 2-16 unless the account is known to accept more. The script only enforces the minimum of 2.
+- `--frame-duration-ms`: server default 200, rounded to 10 ms. Stay within 20-2000 ms.
+- Frame count, frame size and `-n` share one pixel budget per request. If the API rejects the request, lower `--frame-count`, the size or `-n`.
+- Cost scales with the frame count: 3 frames at `-q low` and `1024x640` used about 1,600 output tokens, against about 450 for one still.
+- GIF does not support transparent background or `--normalize-alpha`.
+- Describe the motion over time in the prompt (`"a red ball bouncing once on a grey floor"`); keep it short and loopable.
+- GIF output may require preview access for the model. If the API refuses it on access grounds, tell the user instead of retrying.
+
+### SVG
+
+`-f svg` returns a static vector SVG. 2.6 text-to-image only, with `-n 1`. SVG edits are not supported, and an SVG is not a valid `-i` input.
+
+- The API first renders a reference image with the image model, then a text model (the SVG author) writes the SVG from it. `--quality` and `--complexity` apply to the reference image.
+- The API requires an author model; the script sends `--svg-model gpt-6.1-sol` unless another is given. `--svg-reasoning` sets the author's reasoning effort; omit it to use the author model's default.
+- Billing: the image model's rate for the reference image plus the author model's own rate for its tokens. The script prints both, e.g. `SVG author tokens (gpt-6.1-sol): input=2253, output=775, reasoning=0`.
+- The output has editable paths, shapes and colors — no scripts, external resources or embedded rasters. Best for icons, logos and flat illustrations; photographic prompts do not translate well.
+- `-b transparent` and `--normalize-alpha` do not apply; leave the background out of the prompt if it should be empty.
+
 ## Model-Specific Notes
 
-| Aspect | gpt-image-2.5-flare | gpt-image-2.5-sunburst | gpt-image-2 | gpt-image-1.5 |
-| ------ | ------------------- | ---------------------- | ----------- | ------------- |
-| Default in this skill | Yes | No | No | No |
-| Status | Current | Current | Current | Deprecated, shutdown 2026-12-01 |
-| Recommended `--size` | `auto`, or any `WxH` meeting the constraints | Same as flare | Same as flare | `1024x1024` or pick from fixed set |
-| Size flexibility | Any 16-multiple size within ratio/pixel limits | Same | Same | 3 fixed sizes + auto |
-| Max resolution | `3840x2160` (above 2560x1440 experimental) | Same | Same | 1536 long edge |
-| Quality tiers | `auto`, `low`, `medium`, `high`, `xhigh`, `max` | Same | Up to `high` | Up to `high` |
-| Latency | Fastest (about half of gpt-image-2) | Slowest of the family | Baseline | — |
-| Response shape | b64_json or url (auto-handled) | Same | Same | b64_json |
-| `background=transparent` | Supported (png/webp) | Supported (png/webp) | Preview (png/webp) | Supported |
-| `input_fidelity` | Not accepted (always high) | Not accepted (always high) | Not accepted (always high) | Configurable |
-| Strengths | Speed, everyday quality above gpt-image-2, volume work | Editing precision, subject preservation, fine detail | Text rendering, multilingual, neutral colors, custom sizes | Mature, stable transparency |
+| Aspect | gpt-image-2.6-flare | gpt-image-2.6-sunburst | gpt-image-2.5-flare / sunburst | gpt-image-2 | gpt-image-1.5 |
+| ------ | ------------------- | ---------------------- | ------------------------------ | ----------- | ------------- |
+| Default in this skill | Yes | No | No | No | No |
+| Status | Current | Current | Previous, still supported | Current | Deprecated, shutdown 2026-12-01 |
+| Recommended `--size` | `auto`, or any `WxH` meeting the constraints | Same as flare | Same | Same | `1024x1024` or pick from fixed set |
+| Max resolution | `3840x2160` (above 2560x1440 experimental) | Same | Same | Same | 1536 long edge |
+| Quality tiers | `auto`, `low`, `medium`, `high`, `xhigh`, `max` | Same | Same | Up to `high` | Up to `high` |
+| `--complexity` | Yes | Yes | No | No | No |
+| GIF / SVG output | Yes | Yes | No | No | No |
+| `--markup` | Yes | Yes | Yes | No | No |
+| Latency | Fastest (about 50% faster than 2.5) | Slower than 2.6 Flare | 2.5 Flare about half of gpt-image-2 | Baseline | — |
+| `background=transparent` | Supported; near-opaque defect observed | Supported | Supported (png/webp) | Preview (png/webp) | Supported |
+| `input_fidelity` | Not accepted (always high) | Same | Same | Same | Configurable |
+| Snapshots / Batch | Alias only, no Batch | Same | Dated snapshot, Batch | Dated snapshot | — |
+| Strengths | Speed, iteration, GIF / SVG | Edit consistency, fine detail | Pinned, stable output | Text rendering, multilingual, neutral colors | Mature, stable transparency |
 
 ## Prompt Best Practices
 
@@ -290,19 +356,7 @@ Before delivering, check the output against the request:
 
 ## Examples
 
-> All examples below use the default `gpt-image-2.5-flare` unless `-m` is given. Sizes must be 16-multiples within the ratio and pixel limits documented above; omit `-s` to let the model choose.
-
-### Photorealistic Portrait
-
-```bash
-{python} {skill_dir}/scripts/openai-gpt-image.py "A high-resolution photograph of a young woman with freckles, standing in a sunlit wheat field during golden hour. She has windswept auburn hair, wearing a vintage floral dress. Soft warm lighting with lens flare, shallow depth of field, 85mm portrait lens aesthetic." -s 1024x1536 -q high -o portrait.png
-```
-
-### Product Photography
-
-```bash
-{python} {skill_dir}/scripts/openai-gpt-image.py "A sleek wireless headphone on a minimalist white surface. Professional product photography with soft diffused lighting, subtle reflections, clean background. Commercial e-commerce style." -q high -o headphones.png
-```
+> All examples below use the default `gpt-image-2.6-flare` unless `-m` is given. Sizes must be 16-multiples within the ratio and pixel limits documented above; omit `-s` to let the model choose.
 
 ### Fast Draft, Then Final
 
@@ -318,34 +372,52 @@ Iterate on composition at `low`, then re-run the approved prompt at `high`:
 When `OPENAI_API_BASE` points to a compatible gateway supporting these model names:
 
 ```bash
-{python} {skill_dir}/scripts/openai-gpt-image.py "A cozy reading nook, warm lamp light, editorial interior photography." -m openai/gpt-image-2.5-flare -o nook.png
-{python} {skill_dir}/scripts/openai-gpt-image.py "Change only the label text to 'Summer Blend'. Keep everything else unchanged." -m openai/gpt-image-2.5-sunburst -i product.png -q max -o product_relabel.png
+{python} {skill_dir}/scripts/openai-gpt-image.py "A cozy reading nook, warm lamp light, editorial interior photography." -m openai/gpt-image-2.6-flare -o nook.png
+{python} {skill_dir}/scripts/openai-gpt-image.py "Change only the label text to 'Summer Blend'. Keep everything else unchanged." -m openai/gpt-image-2.6-sunburst -i product.png -q max -o product_relabel.png
 ```
 
 ### Precision Edit with Sunburst
 
+A focused, single-change edit — `--complexity low` keeps the model from replanning the rest of the image:
+
 ```bash
-{python} {skill_dir}/scripts/openai-gpt-image.py "Change only the label text on the bottle to 'Summer Blend'. Keep the bottle geometry, cap, lighting, reflections, layout, and background exactly as they are. No other text." -m gpt-image-2.5-sunburst -i product.png -o product_relabel.png
+{python} {skill_dir}/scripts/openai-gpt-image.py "Change only the label text on the bottle to 'Summer Blend'. Keep the bottle geometry, cap, lighting, reflections, layout, and background exactly as they are. No other text." -m gpt-image-2.6-sunburst -i product.png --complexity low -o product_relabel.png
 ```
+
+### Markup-Guided Edit
+
+`markup.png` is a transparent PNG the same size as `kitchen.png`, with a red outline around the area to change:
+
+```bash
+{python} {skill_dir}/scripts/openai-gpt-image.py "Replace the object inside the red outline with a small potted basil plant. Keep everything else unchanged." -i kitchen.png --markup markup.png -o kitchen_basil.png
+```
+
+### Animated GIF
+
+```bash
+{python} {skill_dir}/scripts/openai-gpt-image.py "A small red ball bouncing once on a plain grey floor, simple flat animation, seamless loop." -f gif -s 1024x640 --frame-count 8 --frame-duration-ms 120 -o ball.gif
+```
+
+### SVG Icon
+
+```bash
+{python} {skill_dir}/scripts/openai-gpt-image.py "A simple flat icon of a red apple with one green leaf, minimal vector style, few shapes." -f svg -o apple.svg
+```
+
+For simple icons, `--svg-model gpt-5.4-mini --svg-reasoning low` makes the SVG authoring cheaper.
 
 ### Maximum Detail
 
 Only after `high` has been tried and falls short; slower and uses more tokens:
 
 ```bash
-{python} {skill_dir}/scripts/openai-gpt-image.py "A dense infographic titled 'How a Heat Pump Works' with five labeled stages, thin line icons, a two-column layout, and small but legible annotations. Flat vector style, white background, navy and orange palette." -m gpt-image-2.5-sunburst -s 2048x2048 -q xhigh -o heatpump_infographic.png
+{python} {skill_dir}/scripts/openai-gpt-image.py "A dense infographic titled 'How a Heat Pump Works' with five labeled stages, thin line icons, a two-column layout, and small but legible annotations. Flat vector style, white background, navy and orange palette." -m gpt-image-2.6-sunburst -s 2048x2048 -q xhigh -o heatpump_infographic.png
 ```
 
 ### Multi-Reference Composite with Roles
 
 ```bash
 {python} {skill_dir}/scripts/openai-gpt-image.py "Image 1 is the subject; keep her face, hair, and body shape unchanged. Image 2 supplies the jacket: put it on the subject with matching folds and lighting. Image 3 is the background: place the subject in that setting at the same camera height. Do not add any other elements or text." -i person.jpg jacket.png cafe.jpg -s 1024x1536 -o composite.png
-```
-
-### Landscape Scene
-
-```bash
-{python} {skill_dir}/scripts/openai-gpt-image.py "A majestic mountain range at sunrise with mist rolling through the valleys. Vibrant orange and pink sky reflected in a still alpine lake. Wide-angle composition, landscape orientation, National Geographic photography style." -s 1536x1024 -q high -o mountain.png
 ```
 
 ### 4K Landscape
@@ -356,40 +428,16 @@ Only after `high` has been tried and falls short; slower and uses more tokens:
 
 ### Illustration with Transparent Background
 
-The `-b transparent` parameter handles the background — note that the prompt says nothing about a backdrop.
+The `-b transparent` parameter handles the background — note that the prompt says nothing about a backdrop. `--normalize-alpha` is added up front because the near-opaque defect has been observed on 2.6.
 
 ```bash
-{python} {skill_dir}/scripts/openai-gpt-image.py "A cute cartoon robot mascot waving hello, simple flat design illustration, clean bold outlines, vibrant teal and orange palette, sticker die-cut style." -s 1024x1024 -b transparent -f png -o robot_sticker.png
+{python} {skill_dir}/scripts/openai-gpt-image.py "A cute cartoon robot mascot waving hello, simple flat design illustration, clean bold outlines, vibrant teal and orange palette, sticker die-cut style." -s 1024x1024 -b transparent -f png --normalize-alpha -o robot_sticker.png
 ```
 
 On `gpt-image-2`, with the preview alpha defect worked around (ask the user before adding this flag):
 
 ```bash
 {python} {skill_dir}/scripts/openai-gpt-image.py "A cute cartoon robot mascot waving hello, simple flat design illustration, clean bold outlines, vibrant teal and orange palette, sticker die-cut style." -m gpt-image-2 -s 1024x1024 -b transparent -f png --normalize-alpha -o robot_sticker.png
-```
-
-### Transparent Product Cutout for Compositing
-
-```bash
-{python} {skill_dir}/scripts/openai-gpt-image.py "A matte black stainless steel travel mug with a brushed metal lid, three-quarter view, soft studio key light from upper left with a gentle falloff down the body, crisp specular highlight along the left edge." -m gpt-image-2.5-sunburst -s 1536x1024 -q high -b transparent -f png -o mug_cutout.png
-```
-
-### Icon Design
-
-```bash
-{python} {skill_dir}/scripts/openai-gpt-image.py "A modern app icon for a music streaming service. Minimalist design with a stylized sound wave, gradient from purple to blue, rounded corners, flat design style." -s 1024x1024 -q high -o music_icon.png
-```
-
-### Image Editing with References
-
-```bash
-{python} {skill_dir}/scripts/openai-gpt-image.py "Edit this photo by adding a dramatic sunset sky with orange and purple clouds. Keep the foreground subject exactly as shown." -i original_photo.jpg -s 1536x1024 -o sunset_edit.png
-```
-
-### Multiple Image Generation
-
-```bash
-{python} {skill_dir}/scripts/openai-gpt-image.py "A variety of colorful tropical cocktails in different glass shapes, each with unique garnishes, overhead view, summer party aesthetic." -s 1024x1024 -n 4 -o cocktails.png
 ```
 
 ## Environment Variables

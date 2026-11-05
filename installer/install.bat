@@ -69,7 +69,7 @@ if not exist ".genix.env" (
 REM 4. Install dependencies
 echo.
 echo [4/5] Installing dependencies...
-uv pip install --python "%VENV_NAME%\Scripts\python.exe" python-dotenv aiofiles aiohttp "elevenlabs>=2.54.0" google-genai "openai>=3.10.0" httpx2 pillow "tripo3d>=1.0.0,<2.0.0" dashscope "volcengine-python-sdk[ark]"
+uv pip install --python "%VENV_NAME%\Scripts\python.exe" python-dotenv aiofiles aiohttp "elevenlabs>=2.54.0" google-genai "openai>=3.46.0" httpx2 pillow "tripo3d>=1.0.0,<2.0.0" dashscope "volcengine-python-sdk[ark]"
 echo Dependencies installed!
 
 REM 5. Move genix to tool's skills directory

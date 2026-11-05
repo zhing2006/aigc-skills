@@ -59,7 +59,7 @@ The project integrates with multiple AIGC APIs (configured via `.env`):
 
 ### Current Skill Capabilities (genix)
 
-- **Image**: Text-to-Image, Image-to-Image, Multi-Image Fusion (Google Gemini, OpenAI GPT, Volcengine Seedream, DashScope Qwen Image 3.0)
+- **Image**: Text-to-Image, Image-to-Image, Multi-Image Fusion, Animated GIF and SVG output (Google Gemini, OpenAI GPT, Volcengine Seedream, DashScope Qwen Image 3.0)
 - **Video**: Text-to-Video, Image-to-Video, Audio-to-Video, Multi-modal Reference, Document/Webpage-to-Video (Volcengine Seedance, DashScope Wan 3.0, MiniMax Hailuo, DashScope HappyHorse, Google Veo, OpenAI Sora)
 - **Audio**: Sound Effects, Text-to-Speech, Voice Design, Voice Clone (ElevenLabs, DashScope, Volcengine)
 - **Transcription**: Audio/Video-to-Text (ElevenLabs Scribe v2), JSON/TXT output, timestamps, speaker diarization, keyterm prompting

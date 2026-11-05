@@ -240,6 +240,14 @@ The environment file has been renamed from `.env` to `.genix.env` to avoid confl
 - **Recognition Controls**: Automatic language detection or language hints, speaker diarization, audio-event tagging, word/character timing and optional paid keyterm prompting
 - **Setup**: Reuses `ELEVENLABS_API_KEY`; setup/install scripts require `elevenlabs>=2.54.0`. Reinstall skills after updating the source to refresh installed copies
 
+### New Features in v0.5.15
+
+- **GPT Image 2.6**: `gpt-image-2.6-flare` is the new default OpenAI image model — OpenAI reports about 50% faster generation than 2.5 at the same price — and `gpt-image-2.6-sunburst` keeps details more consistent across successive edits. The 2.5 models remain available
+- **Complexity**: `--complexity low|medium|high` (2.6 only) sets how much the model plans before rendering, separately from quality. Low suits focused edits, high (the server default) dense text and complex layouts
+- **Animated GIF and SVG**: `-f gif` with `--frame-count` / `--frame-duration-ms`, and `-f svg` for static vector icons and illustrations (2.6 text-to-image only). SVG is written by a separate author model, `gpt-6.1-sol` by default (`--svg-model`), billed at its own token rates
+- **Markup-Guided Edits**: `--markup` takes a transparent PNG annotation layer that marks where to change the first input image, on the 2.5 and 2.6 models
+- **Setup**: setup/install scripts now require `openai>=3.46.0`. Reinstall skills after updating the source to refresh installed copies
+
 ---
 
 ## Skills Overview
@@ -247,7 +255,7 @@ The environment file has been renamed from `.env` to `.genix.env` to avoid confl
 | Skill | Provider | Input | Output | Use Case |
 | ----- | -------- | ----- | ------ | -------- |
 | Nano Banana | Google | Text, Images | Image | High-quality image generation, style transfer, Image Search grounding |
-| GPT Image | OpenAI | Text, Images | Image | Image generation, editing, transparent backgrounds (GPT Image 2.5 Flare / Sunburst) |
+| GPT Image | OpenAI | Text, Images | Image, GIF, SVG | Image generation, editing, markup-guided edits, transparent backgrounds, animated GIF and SVG (GPT Image 2.6 Flare / Sunburst) |
 | Seedream | Volcengine | Text, Images | Image | Chinese/English text rendering, multi-image fusion, group generation |
 | Qwen Image 3.0 | DashScope | Text, 1-3 Images | Image | Text rendering, precise editing, multi-image fusion (invite-only) |
 | Seedance | Volcengine | Text, Image, Video, Audio | Video | Multi-modal video generation with audio (default). 2.5 for 30-second takes, audio-only input and up to 1080p; 2.0 for 4K |
@@ -324,7 +332,7 @@ Ask your AI assistant:
 
 ### OpenAI GPT Image
 
-Best for: Fast everyday generation (Flare), precise editing (Sunburst), transparent backgrounds, text in images
+Best for: Fast everyday generation (Flare), precise editing (Sunburst), transparent backgrounds, text in images, animated GIFs and SVG icons
 
 #### Basic Text-to-Image
 
@@ -334,12 +342,27 @@ Best for: Fast everyday generation (Flare), precise editing (Sunburst), transpar
 
 > "Create a cartoon robot mascot with a transparent background for use as a sticker"
 
-The alpha channel is generated natively rather than cut out afterwards, so it holds up on glass, smoke, and fine hair. On `gpt-image-2.5` transparency is a regular feature; Claude checks the delivered file's alpha channel and, if areas that should be solid come back slightly translucent (alpha 250-254), clips the existing file in place instead of regenerating. Subjects that are translucent by design, such as smoke or glass, are left alone. Transparency on `gpt-image-2` is still a preview feature — there Claude will warn you about two known defects (opaque areas coming back at alpha 253 instead of 255, and a faint grey edge halo) and ask whether to apply the fix.
+The alpha channel is generated natively rather than cut out afterwards, so it holds up on glass, smoke, and fine hair. On the default `gpt-image-2.6-flare`, solid areas have been seen coming back at alpha 254, so Claude enables the client-side alpha fix up front; it leaves clean or deliberately translucent output untouched. On `gpt-image-2.5` transparency is a regular feature; Claude checks the delivered file's alpha channel and, if areas that should be solid come back slightly translucent (alpha 250-254), clips the existing file in place instead of regenerating. Subjects that are translucent by design, such as smoke or glass, are left alone. Transparency on `gpt-image-2` is still a preview feature — there Claude will warn you about two known defects (opaque areas coming back at alpha 253 instead of 255, and a faint grey edge halo) and ask whether to apply the fix.
 
 #### Image Editing
 
 > "Edit this photo by changing the sky to a dramatic sunset"
 > (attach your image)
+
+#### Markup-Guided Editing
+
+> "Put a potted basil plant where I circled in red"
+> (attach the photo and a transparent PNG with your marks, the same size as the photo)
+
+Claude can also draw the markup layer for you from a described region.
+
+#### Animated GIF and SVG
+
+> "Make a short looping GIF of a red ball bouncing on a grey floor"
+
+> "Create an SVG icon of a red apple with one green leaf"
+
+Both are text-to-image only on `gpt-image-2.6`. GIF cost scales with the frame count, and GIF output may require preview access. SVG is drawn from a reference image by a separate author model (`gpt-6.1-sol` by default), billed at that model's rates.
 
 #### Multiple Variations
 
@@ -347,12 +370,15 @@ The alpha channel is generated natively rather than cut out afterwards, so it ho
 
 **Supported Options**:
 
-- Models: `gpt-image-2.5-flare` (default; fastest, higher quality than gpt-image-2), `gpt-image-2.5-sunburst` (most capable, precision editing), `gpt-image-2`, plus the deprecated `gpt-image-1.5` / `gpt-image-1` / `gpt-image-1-mini` (OpenAI shutdown 2026-12-01 / 2026-10-23 / 2026-12-01)
+- Models: `gpt-image-2.6-flare` (default; fastest), `gpt-image-2.6-sunburst` (most capable, consistent edits), `gpt-image-2.5-flare` / `gpt-image-2.5-sunburst` (previous generation), `gpt-image-2`, plus the deprecated `gpt-image-1.5` / `gpt-image-1` / `gpt-image-1-mini` (OpenAI shutdown 2026-12-01 / 2026-10-23 / 2026-12-01)
 - Sizes:
-  - `gpt-image-2` / `gpt-image-2.5`: any `WIDTHxHEIGHT` with both edges divisible by 16, ratio between 1:3 and 3:1, long edge up to `3840`, and 655,360-8,294,400 total pixels (so 4K `3840x2160` works; above 2560x1440 is experimental)
+  - `gpt-image-2` / `2.5` / `2.6`: any `WIDTHxHEIGHT` with both edges divisible by 16, ratio between 1:3 and 3:1, long edge up to `3840`, and 655,360-8,294,400 total pixels (so 4K `3840x2160` works; above 2560x1440 is experimental)
   - `gpt-image-1.x`: `1024x1024`, `1536x1024` (landscape), `1024x1536` (portrait)
-- Quality: `auto`, `high`, `medium`, `low`, plus `xhigh` and `max` on `gpt-image-2.5` only (slower, more tokens per image)
-- Background: `auto`, `transparent`, `opaque` — `transparent` requires PNG or WebP output; fully supported on `gpt-image-2.5`, still a preview feature on `gpt-image-2`
+- Quality: `auto`, `high`, `medium`, `low`, plus `xhigh` and `max` on `gpt-image-2.5` / `2.6` only (slower, more tokens per image)
+- Complexity: `low`, `medium`, `high` (server default) on `gpt-image-2.6` only
+- Formats: `png`, `jpeg`, `webp`, plus `gif` and `svg` on `gpt-image-2.6` text-to-image
+- Markup: transparent PNG annotation layer on `gpt-image-2.5` / `2.6` edits
+- Background: `auto`, `transparent`, `opaque` — `transparent` requires PNG or WebP output; supported on `gpt-image-2.5` / `2.6`, still a preview feature on `gpt-image-2`
 
 ---
 

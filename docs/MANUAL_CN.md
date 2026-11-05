@@ -240,6 +240,14 @@ MINIMAX_API_BASE = "https://api.minimaxi.com"                     # 可选
 - **识别控制**：自动语言检测或语言提示、说话人区分、音频事件标记、词级/字符级时间戳，以及可选的付费关键词提示
 - **安装**：复用 `ELEVENLABS_API_KEY`；安装脚本要求 `elevenlabs>=2.54.0`。更新源代码后需重新安装技能，才能同步已安装的副本
 
+### v0.5.15 新功能
+
+- **GPT Image 2.6**：`gpt-image-2.6-flare` 成为 OpenAI 图像的新默认模型——官方称生成速度比 2.5 快约 50%，价格不变；`gpt-image-2.6-sunburst` 在连续多轮编辑中细节更稳定。2.5 模型继续可用
+- **Complexity**：`--complexity low|medium|high`（仅 2.6）控制模型渲染前的规划量，与质量档位相互独立。low 适合局部小改，high（服务端默认）适合密集文字和复杂版面
+- **动图 GIF 与 SVG**：`-f gif` 配合 `--frame-count` / `--frame-duration-ms` 生成动图，`-f svg` 生成静态矢量图标与插画（仅 2.6 文生图）。SVG 由独立的作者模型绘制，默认 `gpt-6.1-sol`（`--svg-model`），按该模型的 token 价格另计
+- **标注引导编辑**：`--markup` 接收一张透明 PNG 标注层，标出第一张输入图中要修改的位置，2.5 与 2.6 模型均可用
+- **安装**：安装脚本现要求 `openai>=3.46.0`。更新源代码后需重新安装技能，才能同步已安装的副本
+
 ---
 
 ## 技能概览
@@ -247,7 +255,7 @@ MINIMAX_API_BASE = "https://api.minimaxi.com"                     # 可选
 | 技能 | 服务商 | 输入 | 输出 | 使用场景 |
 | ---- | ------ | ---- | ---- | -------- |
 | Nano Banana | Google | 文字、图片 | 图像 | 高质量图像生成、风格迁移、图片搜索 Grounding |
-| GPT Image | OpenAI | 文字、图片 | 图像 | 图像生成、编辑、透明背景 |
+| GPT Image | OpenAI | 文字、图片 | 图像、GIF、SVG | 图像生成、编辑、标注引导编辑、透明背景、动图 GIF 与 SVG（GPT Image 2.6 Flare / Sunburst） |
 | Seedream | Volcengine | 文字、图片 | 图像 | 中英文文字渲染、多图融合、组图生成 |
 | 千问图像 3.0 | DashScope | 文字、1-3 张图片 | 图像 | 文字渲染、精准编辑、多图融合（邀测） |
 | Seedance | Volcengine | 文字、图片、视频、音频 | 视频 | 多模态视频生成，带同步音频（默认）。2.5 用于 30 秒长镜头、仅音频输入与最高 1080p；2.0 用于 4K |
@@ -324,7 +332,7 @@ MINIMAX_API_BASE = "https://api.minimaxi.com"                     # 可选
 
 ### OpenAI GPT Image
 
-最适合：快速日常生成（Flare）、精确编辑（Sunburst）、透明背景、图片中的文字
+最适合：快速日常生成（Flare）、精确编辑（Sunburst）、透明背景、图片中的文字、动图 GIF 与 SVG 图标
 
 #### 基础文生图
 
@@ -334,12 +342,27 @@ MINIMAX_API_BASE = "https://api.minimaxi.com"                     # 可选
 
 > "创建一个卡通机器人吉祥物，透明背景，用作贴纸"
 
-alpha 通道是原生生成的，而非事后抠图，所以玻璃、烟雾、细发丝这些难处理的边缘表现更好。在 `gpt-image-2.5` 上透明背景是正式功能；Claude 会检查生成文件的 alpha 通道，若本应不透明的区域出现轻微半透明（alpha 250-254），会直接修正已有文件而不是重新生成；烟雾、玻璃这类本就半透明的素材不会被处理。`gpt-image-2` 上的透明背景仍是 preview 功能——Claude 会先提示两个已知瑕疵（不透明区域的 alpha 是 253 而非 255、边缘有一圈淡灰色 halo），并询问是否启用修正。
+alpha 通道是原生生成的，而非事后抠图，所以玻璃、烟雾、细发丝这些难处理的边缘表现更好。默认的 `gpt-image-2.6-flare` 实测出现过实心区域 alpha 为 254 的情况，因此 Claude 会直接启用客户端 alpha 修正；它不会改动本身干净或有意半透明的结果。在 `gpt-image-2.5` 上透明背景是正式功能；Claude 会检查生成文件的 alpha 通道，若本应不透明的区域出现轻微半透明（alpha 250-254），会直接修正已有文件而不是重新生成；烟雾、玻璃这类本就半透明的素材不会被处理。`gpt-image-2` 上的透明背景仍是 preview 功能——Claude 会先提示两个已知瑕疵（不透明区域的 alpha 是 253 而非 255、边缘有一圈淡灰色 halo），并询问是否启用修正。
 
 #### 图像编辑
 
 > "编辑这张照片，把天空换成戏剧性的日落"
 > （附上你的图片）
+
+#### 标注引导编辑
+
+> "在我用红圈标出的位置放一盆罗勒"
+> （附上照片，以及一张与照片同尺寸、画有标记的透明 PNG）
+
+也可以描述区域，让 Claude 帮你生成标注层。
+
+#### 动图 GIF 与 SVG
+
+> "生成一个红球在灰色地面上弹跳的循环小动图"
+
+> "创建一个带一片绿叶的红苹果 SVG 图标"
+
+两者都仅限 `gpt-image-2.6` 文生图。GIF 的消耗随帧数增加，且可能需要开通预览权限。SVG 由独立的作者模型（默认 `gpt-6.1-sol`）根据参考图绘制，按该模型的价格另计。
 
 #### 多个变体
 
@@ -347,12 +370,15 @@ alpha 通道是原生生成的，而非事后抠图，所以玻璃、烟雾、�
 
 **支持的选项**：
 
-- 模型：`gpt-image-2.5-flare`（默认；最快，质量高于 gpt-image-2）、`gpt-image-2.5-sunburst`（最强，精确编辑）、`gpt-image-2`，以及已弃用的 `gpt-image-1.5` / `gpt-image-1` / `gpt-image-1-mini`（OpenAI 下线日期 2026-12-01 / 2026-10-23 / 2026-12-01）
+- 模型：`gpt-image-2.6-flare`（默认；最快）、`gpt-image-2.6-sunburst`（最强，多轮编辑更稳定）、`gpt-image-2.5-flare` / `gpt-image-2.5-sunburst`（上一代）、`gpt-image-2`，以及已弃用的 `gpt-image-1.5` / `gpt-image-1` / `gpt-image-1-mini`（OpenAI 下线日期 2026-12-01 / 2026-10-23 / 2026-12-01）
 - 尺寸：
-  - `gpt-image-2` / `gpt-image-2.5`：任意 `宽x高`，两边均需为 16 的倍数、长短边比例在 1:3~3:1 之间、长边不超过 `3840`、总像素 655,360~8,294,400（因此 4K `3840x2160` 可用；超过 2560x1440 为实验性）
+  - `gpt-image-2` / `2.5` / `2.6`：任意 `宽x高`，两边均需为 16 的倍数、长短边比例在 1:3~3:1 之间、长边不超过 `3840`、总像素 655,360~8,294,400（因此 4K `3840x2160` 可用；超过 2560x1440 为实验性）
   - `gpt-image-1.x`：`1024x1024`、`1536x1024`（横版）、`1024x1536`（竖版）
-- 质量：`auto`、`high`、`medium`、`low`，另有仅 `gpt-image-2.5` 支持的 `xhigh` 与 `max`（更慢、每张消耗更多 token）
-- 背景：`auto`、`transparent`、`opaque`——`transparent` 需要 PNG 或 WebP 输出；在 `gpt-image-2.5` 上为正式支持，在 `gpt-image-2` 上仍是 preview 功能
+- 质量：`auto`、`high`、`medium`、`low`，另有仅 `gpt-image-2.5` / `2.6` 支持的 `xhigh` 与 `max`（更慢、每张消耗更多 token）
+- Complexity：`low`、`medium`、`high`（服务端默认），仅 `gpt-image-2.6`
+- 格式：`png`、`jpeg`、`webp`，另有仅 `gpt-image-2.6` 文生图支持的 `gif` 与 `svg`
+- 标注：`gpt-image-2.5` / `2.6` 编辑时可传透明 PNG 标注层
+- 背景：`auto`、`transparent`、`opaque`——`transparent` 需要 PNG 或 WebP 输出；在 `gpt-image-2.5` / `2.6` 上正式支持，在 `gpt-image-2` 上仍是 preview 功能
 
 ---
 
