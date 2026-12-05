@@ -61,6 +61,17 @@ Both 2.6 models were released on 2026-11-04 and have no dated snapshot yet; both
 
 For compatible API gateways that require a provider prefix, the script also accepts `openai/gpt-image-2.6-flare`, `openai/gpt-image-2.6-sunburst`, `openai/gpt-image-2.5-flare` and `openai/gpt-image-2.5-sunburst`. These variants use the same validation as their unprefixed counterparts, including `xhigh` / `max` and the 2.6-only options. The full model name is sent to the API unchanged; configure `OPENAI_API_BASE` and `OPENAI_API_KEY` for a gateway that supports it.
 
+A gateway such as LiteLLM can also serve other vendors' image models on the same images endpoint. The script accepts four of them, sent to the API unchanged:
+
+| Model | Vendor | Notes |
+| ----- | ------ | ----- |
+| `google/gemini-nano-banana-2.1` | Google | Returns PNG |
+| `bytedance-seed/seedream-5-5` | ByteDance | Returns JPEG by URL; the script re-encodes it to the requested `-f` format |
+| `microsoft/mai-image-2.7` | Microsoft | Not yet run through this script |
+| `microsoft/mai-image-2.7-flash` | Microsoft | Faster variant; not yet run through this script |
+
+These four take the prompt, `-s`, `-n`, `-f` and `-o` only. Whatever encoding a model returns, the saved file is in the `-f` format. `-s` is `auto` or a `WIDTHxHEIGHT` forwarded as written, without OpenAI's size rules. `-q` and `-b` must stay at `auto`, and `--complexity`, `--markup`, GIF and SVG are rejected, as on every model outside the 2.5 / 2.6 family. Text-to-image is verified through a LiteLLM gateway for the Google and ByteDance models only; the Microsoft models and editing with `-i` on any of the four have not been tried. Use them as fallbacks when a GPT Image model is unavailable or refuses a prompt.
+
 **Note**: If the user does not specify a model, use `gpt-image-2.6-flare` as default.
 
 ### Choosing between Flare and Sunburst
@@ -374,6 +385,14 @@ When `OPENAI_API_BASE` points to a compatible gateway supporting these model nam
 ```bash
 {python} {skill_dir}/scripts/openai-gpt-image.py "A cozy reading nook, warm lamp light, editorial interior photography." -m openai/gpt-image-2.6-flare -o nook.png
 {python} {skill_dir}/scripts/openai-gpt-image.py "Change only the label text to 'Summer Blend'. Keep everything else unchanged." -m openai/gpt-image-2.6-sunburst -i product.png -q max -o product_relabel.png
+```
+
+Other vendors' models on the same gateway:
+
+```bash
+{python} {skill_dir}/scripts/openai-gpt-image.py "A cozy reading nook, warm lamp light, editorial interior photography." -m google/gemini-nano-banana-2.1 -o nook.png
+{python} {skill_dir}/scripts/openai-gpt-image.py "A cozy reading nook, warm lamp light, editorial interior photography." -m bytedance-seed/seedream-5-5 -s 2048x2048 -o nook.png
+{python} {skill_dir}/scripts/openai-gpt-image.py "A cozy reading nook, warm lamp light, editorial interior photography." -m microsoft/mai-image-2.7 -o nook.png
 ```
 
 ### Precision Edit with Sunburst

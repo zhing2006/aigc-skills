@@ -248,6 +248,10 @@ The environment file has been renamed from `.env` to `.genix.env` to avoid confl
 - **Markup-Guided Edits**: `--markup` takes a transparent PNG annotation layer that marks where to change the first input image, on the 2.5 and 2.6 models
 - **Setup**: setup/install scripts now require `openai>=3.46.0`. Reinstall skills after updating the source to refresh installed copies
 
+### New Features in v0.5.16
+
+- **Gateway Image Models**: when `OPENAI_API_BASE` points to a gateway such as LiteLLM, the GPT Image script also accepts `google/gemini-nano-banana-2.1`, `bytedance-seed/seedream-5-5`, `microsoft/mai-image-2.7` and `microsoft/mai-image-2.7-flash`, so every image model on the gateway goes through one script. These take the prompt, size, count and output format only; the saved file is re-encoded to the requested format when the model returns another one
+
 ---
 
 ## Skills Overview
@@ -370,7 +374,7 @@ Both are text-to-image only on `gpt-image-2.6`. GIF cost scales with the frame c
 
 **Supported Options**:
 
-- Models: `gpt-image-2.6-flare` (default; fastest), `gpt-image-2.6-sunburst` (most capable, consistent edits), `gpt-image-2.5-flare` / `gpt-image-2.5-sunburst` (previous generation), `gpt-image-2`, plus the deprecated `gpt-image-1.5` / `gpt-image-1` / `gpt-image-1-mini` (OpenAI shutdown 2026-12-01 / 2026-10-23 / 2026-12-01)
+- Models: `gpt-image-2.6-flare` (default; fastest), `gpt-image-2.6-sunburst` (most capable, consistent edits), `gpt-image-2.5-flare` / `gpt-image-2.5-sunburst` (previous generation), `gpt-image-2`, plus the deprecated `gpt-image-1.5` / `gpt-image-1` / `gpt-image-1-mini` (OpenAI shutdown 2026-12-01 / 2026-10-23 / 2026-12-01). Through a compatible gateway: the `openai/`-prefixed 2.5 / 2.6 names, `google/gemini-nano-banana-2.1`, `bytedance-seed/seedream-5-5`, `microsoft/mai-image-2.7` and `microsoft/mai-image-2.7-flash`
 - Sizes:
   - `gpt-image-2` / `2.5` / `2.6`: any `WIDTHxHEIGHT` with both edges divisible by 16, ratio between 1:3 and 3:1, long edge up to `3840`, and 655,360-8,294,400 total pixels (so 4K `3840x2160` works; above 2560x1440 is experimental)
   - `gpt-image-1.x`: `1024x1024`, `1536x1024` (landscape), `1024x1536` (portrait)

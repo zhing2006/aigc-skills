@@ -10,6 +10,11 @@ Supported models:
     supported.
   - openai/<2.5 or 2.6 model>: prefixed variants for compatible API gateways;
     sent to the API unchanged.
+  - google/gemini-nano-banana-2.1, bytedance-seed/seedream-5-5,
+    microsoft/mai-image-2.7, microsoft/mai-image-2.7-flash: other vendors'
+    image models served by a compatible API gateway (such as LiteLLM) on the
+    same images endpoint; sent to the API unchanged. They take the prompt,
+    input images, size and n; the OpenAI-only options do not apply to them.
   - gpt-image-2: older generation, still supported.
   - gpt-image-1.5, gpt-image-1, gpt-image-1-mini: deprecated by OpenAI
     (shutdown 2026-12-01 / 2026-10-23 / 2026-12-01, replacement gpt-image-2).
@@ -64,6 +69,10 @@ MODEL_GPT_IMAGE_2_6_FLARE = "gpt-image-2.6-flare"
 MODEL_GPT_IMAGE_2_6_SUNBURST = "gpt-image-2.6-sunburst"
 MODEL_OPENAI_GPT_IMAGE_2_6_FLARE = "openai/gpt-image-2.6-flare"
 MODEL_OPENAI_GPT_IMAGE_2_6_SUNBURST = "openai/gpt-image-2.6-sunburst"
+MODEL_GOOGLE_NANO_BANANA_2_1 = "google/gemini-nano-banana-2.1"
+MODEL_BYTEDANCE_SEEDREAM_5_5 = "bytedance-seed/seedream-5-5"
+MODEL_MICROSOFT_MAI_IMAGE_2_7 = "microsoft/mai-image-2.7"
+MODEL_MICROSOFT_MAI_IMAGE_2_7_FLASH = "microsoft/mai-image-2.7-flash"
 DEFAULT_MODEL = MODEL_GPT_IMAGE_2_6_FLARE
 
 SUPPORTED_MODELS = [
@@ -76,6 +85,10 @@ SUPPORTED_MODELS = [
     MODEL_OPENAI_GPT_IMAGE_2_5_FLARE,
     MODEL_OPENAI_GPT_IMAGE_2_5_SUNBURST,
     MODEL_GPT_IMAGE_2,
+    MODEL_GOOGLE_NANO_BANANA_2_1,
+    MODEL_BYTEDANCE_SEEDREAM_5_5,
+    MODEL_MICROSOFT_MAI_IMAGE_2_7,
+    MODEL_MICROSOFT_MAI_IMAGE_2_7_FLASH,
     "gpt-image-1.5",
     "gpt-image-1",
     "gpt-image-1-mini",
@@ -92,6 +105,15 @@ GPT_IMAGE_2_6_MODELS = {
     MODEL_GPT_IMAGE_2_6_SUNBURST,
     MODEL_OPENAI_GPT_IMAGE_2_6_FLARE,
     MODEL_OPENAI_GPT_IMAGE_2_6_SUNBURST,
+}
+# Other vendors' models behind a compatible gateway. The gateway maps the
+# request onto the vendor's own API, so OpenAI's size rules and its quality and
+# background options do not apply; the size string is forwarded as written.
+GATEWAY_VENDOR_MODELS = {
+    MODEL_GOOGLE_NANO_BANANA_2_1,
+    MODEL_BYTEDANCE_SEEDREAM_5_5,
+    MODEL_MICROSOFT_MAI_IMAGE_2_7,
+    MODEL_MICROSOFT_MAI_IMAGE_2_7_FLASH,
 }
 # Shared by 2.5 and 2.6: quality xhigh / max and markup-guided edits
 FLARE_SUNBURST_MODELS = GPT_IMAGE_2_5_MODELS | GPT_IMAGE_2_6_MODELS
@@ -162,6 +184,14 @@ def validate_size(model: str, size: str) -> None:
 
     if model in ARBITRARY_SIZE_MODELS:
         validate_gpt_image_2_size(model, size)
+        return
+
+    if model in GATEWAY_VENDOR_MODELS:
+        parts = size.split("x")
+        if len(parts) != 2 or not all(p.isdigit() and int(p) > 0 for p in parts):
+            raise ValueError(
+                f"Invalid size for {model}: {size}. Expected 'auto' or 'WIDTHxHEIGHT'."
+            )
         return
 
     if model.startswith("gpt-image-1"):
@@ -267,6 +297,32 @@ def clip_alpha(image_bytes: bytes, output_format: str) -> bytes:
         return buffer.getvalue()
 
 
+def match_output_format(image_bytes: bytes, output_format: str) -> bytes:
+    """
+    Re-encode the image when the API returned a different format than requested.
+
+    Gateway-served vendor models choose their own encoding (Seedream answers
+    with JPEG), and the file is named after the requested
+    format, so a mismatch would leave JPEG data in a .png file.
+    """
+    from PIL import Image
+
+    with Image.open(io.BytesIO(image_bytes)) as img:
+        actual = (img.format or "").lower()
+        if actual == output_format:
+            return image_bytes
+
+        buffer = io.BytesIO()
+        if output_format == "jpeg":
+            img.convert("RGB").save(buffer, format="JPEG", quality=95)
+        elif output_format == "webp":
+            img.save(buffer, format="WEBP", lossless=True)
+        else:
+            img.save(buffer, format="PNG")
+        print(f"Re-encoded {actual or 'unknown'} response as {output_format}")
+        return buffer.getvalue()
+
+
 def validate_markup(markup_path: str, first_image_path: str) -> None:
     """
     Check a markup annotation layer against OpenAI's documented requirements.
@@ -340,7 +396,10 @@ async def generate_image(
         model: Model to use (gpt-image-2.6-flare, gpt-image-2.6-sunburst,
                gpt-image-2.5-flare, gpt-image-2.5-sunburst, gpt-image-2,
                gpt-image-1.5, gpt-image-1, gpt-image-1-mini). The 2.5 and 2.6
-               models also accept an openai/ prefix, sent unchanged.
+               models also accept an openai/ prefix, sent unchanged. A gateway
+               can also serve google/gemini-nano-banana-2.1,
+               bytedance-seed/seedream-5-5, microsoft/mai-image-2.7 and
+               microsoft/mai-image-2.7-flash here.
         size: Output size. "auto" (default) omits the param so the model decides.
               For gpt-image-1.x: 1024x1024, 1536x1024, 1024x1536, auto.
               For gpt-image-2 / 2.5 / 2.6: any WxH within the documented
@@ -448,6 +507,12 @@ async def generate_image(
     if background not in SUPPORTED_BACKGROUNDS:
         raise ValueError(f"Unsupported background: {background}. Supported: {SUPPORTED_BACKGROUNDS}")
 
+    if model in GATEWAY_VENDOR_MODELS:
+        if quality != "auto":
+            raise ValueError(f"--quality is an OpenAI option; {model} does not take it.")
+        if background != "auto":
+            raise ValueError(f"--background is an OpenAI option; {model} does not take it.")
+
     if images and len(images) > MAX_INPUT_IMAGES:
         raise ValueError(f"Too many input images: {len(images)}. Maximum: {MAX_INPUT_IMAGES}")
 
@@ -505,14 +570,11 @@ async def generate_image(
 
     # Build kwargs; omit `size` when auto and the 2.6 options when unset so the
     # server defaults apply (and older models never see them).
-    common_kwargs: dict = {
-        "model": model,
-        "prompt": prompt,
-        "quality": quality,
-        "output_format": output_format,
-        "background": background,
-        "n": n,
-    }
+    common_kwargs: dict = {"model": model, "prompt": prompt, "n": n}
+    if model not in GATEWAY_VENDOR_MODELS:
+        common_kwargs["quality"] = quality
+        common_kwargs["output_format"] = output_format
+        common_kwargs["background"] = background
     if size != "auto":
         common_kwargs["size"] = size
     if complexity:
@@ -599,6 +661,9 @@ async def generate_image(
             else:
                 raise ValueError(f"Image response item {i} has neither b64_json nor url")
 
+            if model in GATEWAY_VENDOR_MODELS:
+                image_bytes = await asyncio.to_thread(match_output_format, image_bytes, output_format)
+
             if normalize_alpha and output_format in ALPHA_FORMATS:
                 image_bytes = await asyncio.to_thread(clip_alpha, image_bytes, output_format)
 
@@ -639,6 +704,9 @@ async def main():
             f"Sunburst the most capable one for precise edits; 2.6 is the current "
             f"generation, 2.5 the previous one. The 2.5 and 2.6 models accept an "
             f"openai/ prefix for compatible API gateways (sent unchanged); "
+            f"google/gemini-nano-banana-2.1, bytedance-seed/seedream-5-5, "
+            f"microsoft/mai-image-2.7 and microsoft/mai-image-2.7-flash are other "
+            f"vendors' models served by such a gateway; "
             f"gpt-image-1.x are deprecated by OpenAI"
         ),
     )

@@ -248,6 +248,10 @@ MINIMAX_API_BASE = "https://api.minimaxi.com"                     # 可选
 - **标注引导编辑**：`--markup` 接收一张透明 PNG 标注层，标出第一张输入图中要修改的位置，2.5 与 2.6 模型均可用
 - **安装**：安装脚本现要求 `openai>=3.46.0`。更新源代码后需重新安装技能，才能同步已安装的副本
 
+### v0.5.16 新功能
+
+- **网关上的其他图像模型**：`OPENAI_API_BASE` 指向 LiteLLM 这类网关时，GPT Image 脚本还接受 `google/gemini-nano-banana-2.1`、`bytedance-seed/seedream-5-5`、`microsoft/mai-image-2.7` 和 `microsoft/mai-image-2.7-flash`，网关上的图像模型都可以走这一个脚本。这几个模型只接受提示词、尺寸、数量和输出格式；模型返回的格式和请求的不一样时，脚本会按请求的格式重新编码再保存
+
 ---
 
 ## 技能概览
@@ -370,7 +374,7 @@ alpha 通道是原生生成的，而非事后抠图，所以玻璃、烟雾、�
 
 **支持的选项**：
 
-- 模型：`gpt-image-2.6-flare`（默认；最快）、`gpt-image-2.6-sunburst`（最强，多轮编辑更稳定）、`gpt-image-2.5-flare` / `gpt-image-2.5-sunburst`（上一代）、`gpt-image-2`，以及已弃用的 `gpt-image-1.5` / `gpt-image-1` / `gpt-image-1-mini`（OpenAI 下线日期 2026-12-01 / 2026-10-23 / 2026-12-01）
+- 模型：`gpt-image-2.6-flare`（默认；最快）、`gpt-image-2.6-sunburst`（最强，多轮编辑更稳定）、`gpt-image-2.5-flare` / `gpt-image-2.5-sunburst`（上一代）、`gpt-image-2`，以及已弃用的 `gpt-image-1.5` / `gpt-image-1` / `gpt-image-1-mini`（OpenAI 下线日期 2026-12-01 / 2026-10-23 / 2026-12-01）。通过兼容网关还可以用：带 `openai/` 前缀的 2.5 / 2.6 模型名、`google/gemini-nano-banana-2.1`、`bytedance-seed/seedream-5-5`、`microsoft/mai-image-2.7` 和 `microsoft/mai-image-2.7-flash`
 - 尺寸：
   - `gpt-image-2` / `2.5` / `2.6`：任意 `宽x高`，两边均需为 16 的倍数、长短边比例在 1:3~3:1 之间、长边不超过 `3840`、总像素 655,360~8,294,400（因此 4K `3840x2160` 可用；超过 2560x1440 为实验性）
   - `gpt-image-1.x`：`1024x1024`、`1536x1024`（横版）、`1024x1536`（竖版）
