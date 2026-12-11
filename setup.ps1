@@ -76,7 +76,7 @@ if (!(Test-Path ".genix.env")) {
 
 # 5. Install dependencies
 Write-Host "`n[5/6] Installing dependencies..." -ForegroundColor Yellow
-uv pip install --python "$VenvName\Scripts\python.exe" python-dotenv aiofiles aiohttp 'elevenlabs>=2.54.0' google-genai 'openai>=3.46.0' httpx2 pillow 'tripo3d>=1.0.0,<2.0.0' dashscope 'volcengine-python-sdk[ark]'
+uv pip install --python "$VenvName\Scripts\python.exe" python-dotenv aiofiles aiohttp 'elevenlabs>=2.54.0' 'google-genai>=3.8.0' 'openai>=3.46.0' httpx2 pillow 'tripo3d>=1.0.0,<2.0.0' dashscope 'volcengine-python-sdk[ark]'
 Write-Host "Dependencies installed!" -ForegroundColor Green
 
 # 6. Copy genix to tool's skills directory

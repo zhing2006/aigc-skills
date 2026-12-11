@@ -252,13 +252,21 @@ MINIMAX_API_BASE = "https://api.minimaxi.com"                     # 可选
 
 - **网关上的其他图像模型**：`OPENAI_API_BASE` 指向 LiteLLM 这类网关时，GPT Image 脚本还接受 `google/gemini-nano-banana-2.1`、`bytedance-seed/seedream-5-5`、`microsoft/mai-image-2.7` 和 `microsoft/mai-image-2.7-flash`，网关上的图像模型都可以走这一个脚本。这几个模型只接受提示词、尺寸、数量和输出格式；模型返回的格式和请求的不一样时，脚本会按请求的格式重新编码再保存
 
+### v0.5.17 新功能
+
+- **Google Nano Banana 3（`gemini-nano-banana-3`）**：设为默认 Nano Banana 模型，升级要求 `google-genai>=3.8.0`；在 `USE_VERTEX_AI=true` 时自动走 `location="global"`
+- **原生透明背景**：新增 `--background auto|opaque|transparent`，输出真 32 位 RGBA 透明 PNG
+- **专用图像任务**：新增 `--task upscale`（直接无损构图上采样至 `2K`/`4K`/`8K`）与 `--task svg_layering`（同时保存可编辑 `image/svg+xml` 与扁平 PNG 预览图）
+- **二值硬遮罩编辑**：新增 `--mask`，通过 `ImageMetadata`（`BASE_IMAGE` / `MASK`）精确限定编辑区域
+- **自定义像素尺寸与思考深度**：新增 `512` / `8K` 档位、自定义 `WIDTHxHEIGHT` 像素尺寸（如 `1536x768`）、`--thinking-level minimal|medium|high`、`--person-generation`、Vertex AI 格式/压缩质量选项，以及多图层输出自动编号保存（适配图层分解与深度/法线/分割等提示词驱动视觉感知）
+
 ---
 
 ## 技能概览
 
 | 技能 | 服务商 | 输入 | 输出 | 使用场景 |
 | ---- | ------ | ---- | ---- | -------- |
-| Nano Banana | Google | 文字、图片 | 图像 | 高质量图像生成、风格迁移、图片搜索 Grounding |
+| Nano Banana | Google | 文字、图片、二值遮罩 | 图像、多图层 PNG、SVG | 高质量图像生成、透明抠图、硬遮罩编辑、图层分解、8K 上采样、可编辑分层 SVG、深度/法线/分割图、图片搜索 Grounding（Nano Banana 3） |
 | GPT Image | OpenAI | 文字、图片 | 图像、GIF、SVG | 图像生成、编辑、标注引导编辑、透明背景、动图 GIF 与 SVG（GPT Image 2.6 Flare / Sunburst） |
 | Seedream | Volcengine | 文字、图片 | 图像 | 中英文文字渲染、多图融合、组图生成 |
 | 千问图像 3.0 | DashScope | 文字、1-3 张图片 | 图像 | 文字渲染、精准编辑、多图融合（邀测） |
@@ -300,7 +308,7 @@ MINIMAX_API_BASE = "https://api.minimaxi.com"                     # 可选
 
 ### Google Gemini (Nano Banana)
 
-最适合：高分辨率图像、风格迁移、角色一致性、图片搜索 Grounding
+最适合：高分辨率图像、原生透明抠图、硬遮罩编辑、图层分解、直接 8K 上采样、可编辑分层 SVG、深度/法线/分割感知图、角色一致性、图片搜索 Grounding
 
 #### 基础文生图
 
@@ -310,6 +318,21 @@ MINIMAX_API_BASE = "https://api.minimaxi.com"                     # 可选
 #### 指定参数
 
 > "创建一张赛博朋克城市夜景的 16:9 横版图片，4K 分辨率"
+
+#### 原生透明抠图与图层分解（Nano Banana 3）
+
+> "生成一个透明背景的二次元魔法药水瓶"
+> "把这张角色立绘拆分为透明 RGBA 图层，并自动补全遮挡区域"
+
+#### 硬遮罩编辑、直接上采样与分层 SVG（Nano Banana 3）
+
+> "只在遮罩标注区域内替换成一小盆新鲜罗勒"
+> "在不改变构图的前提下把这张插画直接上采样到 4K"
+> "生成一个可编辑的分层 SVG 徽标，下方带文字 'ALPINE'"
+
+#### 视觉感知图：深度 / 法线 / 分割（Nano Banana 3）
+
+> "为这张场景图生成 1:1 像素对齐的相机空间 3D 表面法线图和深度图"
 
 #### 图生图（风格迁移）
 
@@ -321,16 +344,20 @@ MINIMAX_API_BASE = "https://api.minimaxi.com"                     # 可选
 > "使用这些参考图片，创建同一个角色现在坐在咖啡店里的场景"
 > （附上 3-5 张参考图片）
 
-#### 图片搜索 Grounding（Nano Banana 2）
+#### 图片搜索 Grounding（Nano Banana 3 / 2）
 
 > "生成悉尼歌剧院在黄金时段的写实风格图片，使用图片搜索确保建筑细节准确"
 
 **支持的选项**：
 
-- 模型：`gemini-3.1-flash-image-preview`（默认，Nano Banana 2）、`gemini-3-pro-image-preview`（Pro）
-- 宽高比：`1:1`、`2:3`、`3:2`、`3:4`、`4:3`、`4:5`、`5:4`、`9:16`、`16:9`、`21:9`，以及 `4:1`、`1:4`、`8:1`、`1:8`（仅 Nano Banana 2）
-- 分辨率：`1K` (1024px)、`2K` (2048px)、`4K` (4096px)
-- 图片搜索 Grounding：使用 Google 图片搜索的真实照片作为参考（仅 Nano Banana 2）
+- 模型：`gemini-nano-banana-3`（默认，Nano Banana 3）、`gemini-nano-banana-2.1`、`gemini-3.1-flash-image` / `gemini-3.1-flash-image-preview`（Nano Banana 2）、`gemini-3-pro-image` / `gemini-3-pro-image-preview`（Pro）
+- 宽高比：`1:1`、`2:3`、`3:2`、`3:4`、`4:3`、`4:5`、`5:4`、`9:16`、`16:9`、`21:9`，以及 `4:1`、`1:4`、`8:1`、`1:8`（Nano Banana 3 / 2.1 / 2）
+- 分辨率：`512`（NB3）、`1K`、`2K`、`4K`、`8K`（NB3），或自定义 `WIDTHxHEIGHT`（仅 NB3，如 `1536x768`）
+- 背景模式（`-b`）：`auto`、`opaque`、`transparent`（仅 Nano Banana 3）
+- 专用任务（`-t`）：`upscale`（2K/4K/8K）、`svg_layering`（仅 Nano Banana 3）
+- 硬遮罩编辑（`--mask`）：传入二值 PNG 遮罩配合 `-i` 底图（仅 Nano Banana 3）
+- 思考深度（`--thinking-level`）：`minimal`、`medium`、`high`（仅 Nano Banana 3；拆层与深度/法线/分割推荐 `high`）
+- 图片搜索 Grounding（`-s`）：使用 Google 图片搜索的真实照片作为参考（Nano Banana 3 / 2.1 / 2）
 
 ---
 

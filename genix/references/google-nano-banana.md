@@ -1,6 +1,6 @@
 # Google Nano Banana Image Generation
 
-Text-to-Image and Image-to-Image generation using Google's Nano Banana models.
+Text-to-Image, Image-to-Image, transparent RGBA cutout/layering, hard-mask editing, direct upscaling (up to 8K), editable layered SVG, and promptable dense visual perception (depth, normals, segmentation) using Google's Nano Banana models (`google-genai>=3.8.0`).
 
 ## Usage
 
@@ -12,163 +12,127 @@ Text-to-Image and Image-to-Image generation using Google's Nano Banana models.
 
 | Argument | Required | Description |
 | -------- | -------- | ----------- |
-| `prompt` | Yes | Text prompt for image generation |
+| `prompt` | Yes (optional for `--task upscale`) | Text prompt for generation, editing, or visual perception |
 
 ## Options
 
 | Option | Default | Description |
 | ------ | ------- | ----------- |
-| `-i`, `--images` | None | Input image file paths (max 14) |
-| `-m`, `--model` | `gemini-3.1-flash-image` | Model to use |
-| `-a`, `--aspect-ratio` | `1:1` | Output aspect ratio |
-| `-r`, `--resolution` | `1K` | Output resolution |
-| `-s`, `--search` | false | Enable Image Search grounding (**Nano Banana 2 only**) |
-| `-o`, `--output` | `generated_image.png` | Output file path |
+| `-i`, `--images` | None | Input image file paths (max 14 including `--mask`) |
+| `--mask` | None | Binary PNG mask for hard-mask editing (**Nano Banana 3 only**; marks first `-i` image as `BASE_IMAGE` and mask as `MASK`) |
+| `-m`, `--model` | `gemini-nano-banana-3` | Model ID |
+| `-a`, `--aspect-ratio` | `1:1` (text-to-image only) | Output aspect ratio; omit on edits to preserve input ratio, and cannot combine with custom `WIDTHxHEIGHT` or `--task upscale` |
+| `-r`, `--resolution` | `1K` (`2K` for `upscale`) | Preset (`512`, `1K`, `2K`, `4K`, `8K`) or custom `WIDTHxHEIGHT` e.g. `1536x768` (`512`, `8K`, `WIDTHxHEIGHT` are **Nano Banana 3 only**) |
+| `-b`, `--background` | None | Background mode: `auto`, `opaque`, `transparent` (**Nano Banana 3 only**; native RGBA PNG) |
+| `-t`, `--task` | None | Specialized task: `upscale` (2K/4K/8K) or `svg_layering` (**Nano Banana 3 only**) |
+| `--thinking-level` | None (model default: `medium`) | Reasoning effort: `minimal`, `medium`, `high` (**Nano Banana 3 only**; `high` recommended for layer decomposition, depth, normals, segmentation) |
+| `--person-generation` | None | Policy: `allow_all`, `allow_adult`, `allow_none` |
+| `--output-mime-type` | `image/png` (Vertex AI only) | `image/png`, `image/jpeg`, `image/webp` (ignored in Gemini Developer API and `svg_layering`) |
+| `--compression-quality` | None | JPEG quality `1-100` (Vertex AI + `image/jpeg` only) |
+| `-s`, `--search` | false | Enable Google Image Search grounding (Nano Banana 3 / 2.1 / 2) |
+| `-o`, `--output` | `generated_image.png` (`.svg` for `svg_layering`) | Output path; multi-layer responses save as `<stem>_1.png`, `<stem>_2.png`, ...; `svg_layering` saves `.svg` plus raster preview |
 
 ## Supported Models
 
-| Model | Code Name | Speed | Cost (1K) | Notes |
-| ----- | --------- | ----- | --------- | ----- |
-| `gemini-3.1-flash-image` | Nano Banana 2 | Fast (Flash) | ~$0.045 | **Default** (GA). Image Search grounding, extra aspect ratios; `gemini-3.1-flash-image-preview` kept as legacy alias |
-| `gemini-3-pro-image-preview` | Nano Banana Pro | Slower (Pro) | ~$0.134 | Studio-quality, original model |
+| Model | Code Name | Notes |
+| ----- | --------- | ----- |
+| `gemini-nano-banana-3` | Nano Banana 3 | **Default** (GA). Native RGBA transparency, hard-mask editing, raster layer decomposition, `upscale` up to 8K, `svg_layering`, custom `WIDTHxHEIGHT`, `--thinking-level`, promptable depth/normals/segmentation. Requires Vertex AI `location="global"` (auto-applied by script) |
+| `gemini-nano-banana-2.1` | Nano Banana 2.1 | Previous generation fast model |
+| `gemini-3.1-flash-image` | Nano Banana 2 | GA fast model (`gemini-3.1-flash-image-preview` kept as alias) |
+| `gemini-3-pro-image` | Nano Banana Pro | Pro model (`gemini-3-pro-image-preview` kept as alias); no extended aspect ratios or Image Search |
 
-**Note**: If the user does not specify model, use `gemini-3.1-flash-image` (Nano Banana 2) as default.
+## Supported Aspect Ratios & Resolutions
 
-## Supported Aspect Ratios
+- **Base aspect ratios (all models)**: `1:1`, `2:3`, `3:2`, `3:4`, `4:3`, `4:5`, `5:4`, `9:16`, `16:9`, `21:9`
+- **Extended aspect ratios (Nano Banana 3 / 2.1 / 2)**: `4:1`, `1:4`, `8:1`, `1:8`
+- **Preset resolutions**: `512` (NB3), `1K`, `2K`, `4K`, `8K` (NB3)
+- **Custom dimensions (NB3 only)**: `<width>x<height>` (e.g., `1536x768`); mutually exclusive with `-a/--aspect-ratio`
 
-**All models**: `1:1`, `2:3`, `3:2`, `3:4`, `4:3`, `4:5`, `5:4`, `9:16`, `16:9`, `21:9`
+## Nano Banana 3 Specialized Workflows
 
-**Nano Banana 2 only** (`gemini-3.1-flash-image-preview`): `4:1`, `1:4`, `8:1`, `1:8`
+### Native Transparent Background (`-b transparent`)
+Use `-b transparent` to generate or isolate assets with a true 32-bit RGBA alpha channel (PNG).
 
-**Important**: Do NOT use Nano Banana 2-only aspect ratios (`4:1`, `1:4`, `8:1`, `1:8`) with the Pro model — the API will return an error.
+### Binary Hard-Mask Editing (`--mask`)
+Pass an **opaque** base image with `-i base.png` and a matching-size binary PNG mask with `--mask mask.png` (white = editable region, black = preserved pixels; transparent pixels in the base image are rejected by the API). The script validates dimensions/opacity and tags the base image as `BASE_IMAGE` and the mask as `MASK` via `Part.image_metadata`.
 
-**Note**: If the user does not specify aspect ratio, use `1:1` as default.
+### Direct Upscaling (`-t upscale`)
+Upsample an existing image to `2K`, `4K`, or `8K` without changing its composition. Do not pass `-a/--aspect-ratio`; `prompt` is optional.
 
-## Supported Resolutions
+### Editable Layered SVG (`-t svg_layering`)
+Returns a self-contained editable `image/svg+xml` (with live `<text>` and `<g>` groups) alongside a flattened PNG preview. Both files are saved automatically.
 
-`1K` (1024px), `2K` (2048px), `4K` (4096px)
+### Promptable Dense Visual Perception & Raster Layer Decomposition
+In `google-genai`, **depth maps, 3D surface normals, instance segmentation, and raster layer decomposition are prompt-driven** (not separate SDK enum values). Pass the single input image via `-i`, omit `-a` to preserve pixel alignment, and set `--thinking-level high`:
 
-**Note**: If the user does not specify resolution, use `1K` as default.
-
-## Image Search Grounding (Nano Banana 2 Only)
-
-Image Search grounding enables the model to retrieve real photos from Google Image Search as visual references during generation. This produces more accurate results for real-world subjects.
-
-**When to use** (`-s` flag):
-- Real landmarks and architecture (e.g., Eiffel Tower, Sydney Opera House)
-- Specific products, brands, or logos
-- Known animals, plants, or natural formations
-- Famous artworks or cultural references
-
-**When NOT to use**:
-- Pure fantasy or fictional scenes
-- Abstract art or creative compositions
-- Style transfers where accuracy to reality is not needed
-
-**Important**: Do NOT use `--search` with the Pro model (`gemini-3-pro-image-preview`) — it is only supported on Nano Banana 2.
+- **Camera-space 3D surface normals**: Request a 1:1 pixel-aligned camera-space normal map (`+x right, +y up, +z toward viewer`, camera-facing light blue `(128, 128, 255)`).
+- **Metric depth map**: Request a 1:1 pixel-aligned grayscale depth map (nearer brighter, farther darker, no baked lighting/textures).
+- **Instance / object segmentation**: Request a pixel-aligned flat-color segmentation mask or isolated object cutout with `-b transparent`.
+- **Raster layer decomposition**: Request separating an image into 3–6 full-canvas RGBA PNG layers with occluded backgrounds inpainted; the script saves each returned layer as `<stem>_1.png`, `<stem>_2.png`, etc.
 
 ## Prompt Best Practices
 
-### Prompt Structure
-
-Use this formula for best results:
-
-```txt
-[Subject + Adjectives] doing [Action] in [Location/Context]. [Composition/Camera Angle]. [Lighting/Atmosphere]. [Style/Media].
-```
-
-### Key Principles
-
-1. **Use Natural Language**: Write full sentences as if briefing a human artist, not keyword lists
-   - ❌ `"Cool car, neon, city, night, 8k"`
-   - ✅ `"A cinematic shot of a futuristic sports car speeding through a rainy Tokyo street at night"`
-
-2. **Be Specific**: Define subjects, settings, lighting, and mood explicitly
-   - Include materiality: "matte finish", "soft velvet", "brushed metal"
-   - Specify camera: "85mm portrait lens", "wide-angle 24mm", "overhead shot"
-
-3. **Avoid Keyword Spam**: Skip repetitive tags like "4k, trending on artstation, masterpiece" - the model understands descriptive language
-
-4. **Precise Text Rendering**: For text in images, be explicit
-   - ✅ `"Write 'HELLO WORLD' in bold red serif font on the sign"`
-
-5. **Provide Context**: Explain purpose or audience for better artistic decisions
-   - `"For a Brazilian high-end gourmet cookbook"` → informs professional plating
-
-### Lighting Tips
-
-| Mood | Lighting Description |
-| ---- | -------------------- |
-| Intimate | "Candlelit", "warm ambient glow" |
-| Dramatic | "Harsh rim lighting", "single spotlight from above" |
-| Professional | "Three-point studio lighting", "soft diffused light" |
-| Cinematic | "Golden hour", "neon-lit noir atmosphere" |
-
-### Style Modifiers
-
-| Category | Examples |
-| -------- | -------- |
-| Photography | "Raw photo", "film grain", "DSLR quality" |
-| Digital Art | "Concept art", "matte painting", "3D render" |
-| Traditional | "Oil painting", "watercolor", "charcoal sketch" |
-| Stylized | "Anime style", "Pixar-inspired", "comic book art" |
-
-### Reference Images (Image-to-Image)
-
-- Upload 3-5 images for best character/brand consistency
-- State explicitly: "Keep facial features exactly as in the reference image"
-- Describe changes while maintaining identity
+1. **Use Natural Language**: Write full sentences as if briefing an artist, not keyword lists.
+2. **Be Specific**: Specify materiality, camera lens, composition, and exact text/hex colors when needed.
+3. **Preserve Alignment on Perception / Layer Tasks**: State explicitly `aligned 1:1 pixel-for-pixel with the input image, preserving exact framing and silhouette` and use `--thinking-level high`.
+4. **Reference Consistency**: Pass 1–5 reference images via `-i` and specify what must stay identical.
 
 ## Examples
 
-### Cinematic Portrait
+### Text-to-Image with Custom Dimensions
 
 ```bash
-{python} {skill_dir}/scripts/google-nano-banana.py "A weathered astronaut removing her helmet on Mars, dust particles floating in golden hour sunlight. Close-up portrait shot with 85mm lens. Dramatic rim lighting from the setting sun. Photorealistic with subtle film grain." -a 3:4 -r 2K -o astronaut.png
+{python} {skill_dir}/scripts/google-nano-banana.py "A sleek matte black wireless earbuds case on white marble, soft diffused studio lighting, minimal product shot." -r 1536x768 -o earbuds.png
 ```
 
-### Product Photography
+### Native Transparent Cutout
 
 ```bash
-{python} {skill_dir}/scripts/google-nano-banana.py "A sleek matte black wireless earbuds case on white marble surface. Overhead product shot with soft diffused studio lighting. Clean minimal aesthetic for e-commerce listing." -a 1:1 -r 2K -o earbuds.png
+{python} {skill_dir}/scripts/google-nano-banana.py "A cel-shaded anime potion bottle with glowing blue liquid, clean line art, studio flat lighting." -b transparent -r 2K -o potion.png
 ```
 
-### Landscape Scene
+### Hard-Mask Editing
 
 ```bash
-{python} {skill_dir}/scripts/google-nano-banana.py "Ancient Japanese temple nestled in misty mountains during cherry blossom season. Wide-angle establishing shot. Soft morning light filtering through fog. Traditional ink wash painting style with subtle color accents." -a 16:9 -r 4K -o temple.png
+{python} {skill_dir}/scripts/google-nano-banana.py "Replace the masked area with a small ceramic pot of fresh basil, matching the room lighting." -i kitchen.png --mask kitchen_mask.png -r 2K -o kitchen_edited.png
 ```
 
-### Character with Text
+### Direct 4K / 8K Upscale
 
 ```bash
-{python} {skill_dir}/scripts/google-nano-banana.py "A friendly robot barista with glowing blue eyes holding a coffee cup. The cup has 'HELLO HUMAN' written in white sans-serif font. Warm cafe lighting. Pixar-inspired 3D render style." -a 4:5 -r 2K -o robot_barista.png
+{python} {skill_dir}/scripts/google-nano-banana.py -i artwork.png -t upscale -r 4K -o artwork_4k.png
 ```
 
-### Style Transfer with Reference
+### Editable Layered SVG
 
 ```bash
-{python} {skill_dir}/scripts/google-nano-banana.py "Transform this photo into Studio Ghibli anime style. Keep the composition and subject exactly the same. Soft watercolor textures with vibrant but gentle colors." -i photo.jpg -a 16:9 -r 2K -o ghibli_style.png
+{python} {skill_dir}/scripts/google-nano-banana.py "A minimalist geometric mountain badge logo with the text 'ALPINE' below it in bold sans-serif." -t svg_layering -a 1:1 -r 2K -o badge.svg
 ```
 
-### Character Consistency
+### Dense Perception (Normal / Depth Map)
 
 ```bash
-{python} {skill_dir}/scripts/google-nano-banana.py "The character from the reference images now sitting in a cozy library reading a book. Keep facial features exactly as shown. Warm afternoon sunlight through window. Photorealistic style." -i ref1.png ref2.png ref3.png -a 3:2 -r 2K -o character_library.png
+{python} {skill_dir}/scripts/google-nano-banana.py "Generate a camera-space 3D surface normal map aligned 1:1 with every pixel of this image (+x right, +y up, +z toward viewer; camera-facing is light blue 128,128,255), with no baked shadows or albedo texture." -i scene.png --thinking-level high -r 2K -o scene_normal.png
 ```
 
-### Image Search Grounding (Nano Banana 2)
-
 ```bash
-{python} {skill_dir}/scripts/google-nano-banana.py "The Sydney Opera House at golden hour with dramatic cloud formations above. Wide-angle architectural photography with warm rim lighting." -s -a 16:9 -r 4K -o sydney_opera.png
+{python} {skill_dir}/scripts/google-nano-banana.py "Output a 1:1 pixel-aligned grayscale depth map of this image where nearer surfaces are brighter and farther surfaces are darker." -i scene.png --thinking-level high -r 2K -o scene_depth.png
 ```
 
-### Ultra-Wide Panorama (Nano Banana 2)
+### Raster Layer Decomposition
 
 ```bash
-{python} {skill_dir}/scripts/google-nano-banana.py "A sweeping mountain panorama at dawn, mist rolling through valleys, snow-capped peaks catching first light. Landscape photography with rich natural colors." -a 8:1 -r 4K -o mountain_panorama.png
+{python} {skill_dir}/scripts/google-nano-banana.py "Decompose this illustration into separate full-canvas transparent RGBA layers (background, midground, foreground character), inpainting occluded regions behind foreground elements." -i scene.png -b transparent --thinking-level high -r 2K -o layer.png
+```
+
+### Image Search Grounding
+
+```bash
+{python} {skill_dir}/scripts/google-nano-banana.py "The Sydney Opera House at golden hour with dramatic clouds, wide-angle architectural photography." -s -a 16:9 -r 2K -o sydney_opera.png
 ```
 
 ## Environment Variables
 
-Requires `GOOGLE_CLOUD_API_KEY` to be set in `.env` file.
+Configure in `.genix.env`:
+- **Gemini Developer API**: `GOOGLE_CLOUD_API_KEY` (`USE_VERTEX_AI=false`)
+- **Vertex AI**: `USE_VERTEX_AI=true`, `GOOGLE_CLOUD_PROJECT`, `GOOGLE_CLOUD_LOCATION=global` (script automatically uses `global` for `gemini-nano-banana-3`)

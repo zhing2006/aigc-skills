@@ -252,13 +252,21 @@ The environment file has been renamed from `.env` to `.genix.env` to avoid confl
 
 - **Gateway Image Models**: when `OPENAI_API_BASE` points to a gateway such as LiteLLM, the GPT Image script also accepts `google/gemini-nano-banana-2.1`, `bytedance-seed/seedream-5-5`, `microsoft/mai-image-2.7` and `microsoft/mai-image-2.7-flash`, so every image model on the gateway goes through one script. These take the prompt, size, count and output format only; the saved file is re-encoded to the requested format when the model returns another one
 
+### New Features in v0.5.17
+
+- **Google Nano Banana 3 (`gemini-nano-banana-3`)**: set as the default Nano Banana model (`google-genai>=3.8.0`). Automatically targets Vertex AI `location="global"` when `USE_VERTEX_AI=true`
+- **Native Transparent Backgrounds**: `--background auto|opaque|transparent` produces true 32-bit RGBA PNGs
+- **Specialized Image Tasks**: `--task upscale` (direct upsampling to `2K`/`4K`/`8K`) and `--task svg_layering` (returns an editable `image/svg+xml` alongside a flattened PNG preview)
+- **Hard-Mask Editing**: `--mask` accepts a binary PNG mask and annotates input parts with `ImageMetadata` (`BASE_IMAGE` / `MASK`)
+- **Custom Pixel Dimensions & Reasoning Control**: supports `512` / `8K` presets, custom `WIDTHxHEIGHT` dimensions (e.g., `1536x768`), `--thinking-level minimal|medium|high`, `--person-generation`, Vertex AI MIME/quality options, and multi-layer output saving for prompt-driven layer decomposition and dense visual perception (depth, normals, segmentation)
+
 ---
 
 ## Skills Overview
 
 | Skill | Provider | Input | Output | Use Case |
 | ----- | -------- | ----- | ------ | -------- |
-| Nano Banana | Google | Text, Images | Image | High-quality image generation, style transfer, Image Search grounding |
+| Nano Banana | Google | Text, Images, Binary Mask | Image, Multi-Layer PNG, SVG | High-quality image generation, transparent cutouts, hard-mask editing, layer decomposition, 8K upscaling, editable layered SVG, depth/normal/segmentation maps, Image Search grounding (Nano Banana 3) |
 | GPT Image | OpenAI | Text, Images | Image, GIF, SVG | Image generation, editing, markup-guided edits, transparent backgrounds, animated GIF and SVG (GPT Image 2.6 Flare / Sunburst) |
 | Seedream | Volcengine | Text, Images | Image | Chinese/English text rendering, multi-image fusion, group generation |
 | Qwen Image 3.0 | DashScope | Text, 1-3 Images | Image | Text rendering, precise editing, multi-image fusion (invite-only) |
@@ -300,7 +308,7 @@ You can provide simple, natural language requests - the AI will automatically en
 
 ### Google Gemini (Nano Banana)
 
-Best for: High-resolution images, style transfer, character consistency, Image Search grounding
+Best for: High-resolution images, transparent RGBA cutouts, hard-mask editing, layer decomposition, direct 8K upscaling, editable layered SVG, depth/normal/segmentation maps, character consistency, Image Search grounding
 
 #### Basic Text-to-Image
 
@@ -310,6 +318,21 @@ Ask your AI assistant:
 #### With Specific Parameters
 
 > "Create a 16:9 landscape image of a cyberpunk city at night, 4K resolution"
+
+#### Native Transparent Cutout & Layer Decomposition (Nano Banana 3)
+
+> "Generate an anime potion bottle on a transparent background"
+> "Decompose this character illustration into transparent RGBA layers with occluded regions inpainted"
+
+#### Hard-Mask Editing, Direct Upscale & Layered SVG (Nano Banana 3)
+
+> "Replace only the masked region with a ceramic pot of fresh basil"
+> "Upscale this artwork directly to 4K without altering the composition"
+> "Create an editable layered SVG logo badge with the text 'ALPINE'"
+
+#### Dense Visual Perception: Depth / Normals / Segmentation (Nano Banana 3)
+
+> "Generate a 1:1 pixel-aligned camera-space 3D surface normal map and depth map for this scene"
 
 #### Image-to-Image (Style Transfer)
 
@@ -321,16 +344,20 @@ Ask your AI assistant:
 > "Using these reference images, create the same character now sitting in a coffee shop"
 > (attach 3-5 reference images)
 
-#### Image Search Grounding (Nano Banana 2)
+#### Image Search Grounding (Nano Banana 3 / 2)
 
 > "Generate a photorealistic image of the Sydney Opera House at golden hour, use image search for accurate architecture"
 
 **Supported Options**:
 
-- Models: `gemini-3.1-flash-image-preview` (default, Nano Banana 2), `gemini-3-pro-image-preview` (Pro)
-- Aspect Ratios: `1:1`, `2:3`, `3:2`, `3:4`, `4:3`, `4:5`, `5:4`, `9:16`, `16:9`, `21:9`, plus `4:1`, `1:4`, `8:1`, `1:8` (Nano Banana 2 only)
-- Resolutions: `1K` (1024px), `2K` (2048px), `4K` (4096px)
-- Image Search Grounding: Use real photos from Google Image Search as references (Nano Banana 2 only)
+- Models: `gemini-nano-banana-3` (default, Nano Banana 3), `gemini-nano-banana-2.1`, `gemini-3.1-flash-image` / `gemini-3.1-flash-image-preview` (Nano Banana 2), `gemini-3-pro-image` / `gemini-3-pro-image-preview` (Pro)
+- Aspect Ratios: `1:1`, `2:3`, `3:2`, `3:4`, `4:3`, `4:5`, `5:4`, `9:16`, `16:9`, `21:9`, plus `4:1`, `1:4`, `8:1`, `1:8` (Nano Banana 3 / 2.1 / 2)
+- Resolutions: `512` (NB3), `1K`, `2K`, `4K`, `8K` (NB3), or custom `WIDTHxHEIGHT` (NB3 only, e.g., `1536x768`)
+- Background (`-b`): `auto`, `opaque`, `transparent` (Nano Banana 3 only)
+- Tasks (`-t`): `upscale` (2K/4K/8K), `svg_layering` (Nano Banana 3 only)
+- Hard-Mask Editing (`--mask`): Binary PNG mask paired with `-i` base image (Nano Banana 3 only)
+- Thinking Level (`--thinking-level`): `minimal`, `medium`, `high` (Nano Banana 3 only; `high` recommended for layers/depth/normals/segmentation)
+- Image Search Grounding (`-s`): Use real photos from Google Image Search as references (Nano Banana 3 / 2.1 / 2)
 
 ---
 

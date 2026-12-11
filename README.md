@@ -8,7 +8,7 @@ AIGC generation skills for Claude Code and similar AI tools.
 
 | Category | Provider | Capability |
 | -------- | -------- | ---------- |
-| **Image** | Google Gemini | Text-to-Image, Image-to-Image, Image Search Grounding |
+| **Image** | Google Gemini | Text-to-Image, Image-to-Image, Native Transparent Background, Hard-Mask Edit, Layer Decomposition, Direct Upscale (up to 8K), Editable Layered SVG, Dense Perception (Depth / Normals / Segmentation), Image Search Grounding (Nano Banana 3) |
 | **Image** | OpenAI GPT | Text-to-Image, Image Edit, Markup-Guided Edit, Native Transparent Background, Animated GIF and SVG Output (GPT Image 2.6 Flare / Sunburst, custom sizes up to 4K) |
 | **Image** | Volcengine Seedream | Text-to-Image, Image-to-Image, Multi-Image Fusion, Group Generation (up to 4K) |
 | **Image** | DashScope Qwen Image 3.0 | Text-to-Image, Image Edit, Multi-Image Fusion (invite-only) |

@@ -8,7 +8,7 @@
 
 | 类别 | 提供商 | 能力 |
 | ---- | ------ | ---- |
-| **图像** | Google Gemini | 文生图、图生图、图片搜索 Grounding |
+| **图像** | Google Gemini | 文生图、图生图、原生透明背景、硬遮罩编辑、光栅图层分解、直接上采样（最高 8K）、可编辑分层 SVG、视觉感知图（深度/法线/分割）、图片搜索 Grounding（Nano Banana 3） |
 | **图像** | OpenAI GPT | 文生图、图像编辑、标注引导编辑、原生透明背景、动图 GIF 与 SVG 输出（GPT Image 2.6 Flare / Sunburst，自定义尺寸最高 4K） |
 | **图像** | Volcengine Seedream | 文生图、图生图、多图融合、组图生成（最高 4K） |
 | **图像** | DashScope 千问图像 3.0 | 文生图、图像编辑、多图融合（邀测） |
