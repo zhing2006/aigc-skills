@@ -19,6 +19,8 @@
 | **视频** | Google Veo | 文生视频、图生视频 |
 | **视频** | OpenAI Sora | 文生视频、图生视频 |
 | **音频** | ElevenLabs | 文字转语音（Eleven v4 / v4 Turbo）、音效生成、语音转文字（Scribe v2） |
+| **音色** | ElevenLabs | [Voice Design v4](genix/references/elevenlabs-voice-design.md) 文字设计音色、[Instant Voice Cloning](genix/references/elevenlabs-voice-clone.md) 录音即时克隆、个人 Voice ID 查询 |
+| **音视频** | ElevenLabs | [Dubbing v2.5](genix/references/elevenlabs-dubbing.md) 跨语言译配、[Voice Changer v2](genix/references/elevenlabs-voice-changer.md) 说话与歌唱换声 |
 | **音频** | DashScope 千问音频 TTS 3.0 | WebSocket 文字转语音、音色设计、音色克隆 |
 | **音频** | Volcengine | 文字转语音（流式、语音指令、方言）、音色设计、音色克隆、音色管理 |
 | **音乐** | ElevenLabs | 文生音乐（纯乐器/带人声） |
@@ -171,6 +173,10 @@ MINIMAX_API_BASE = "https://api.minimaxi.com"                     # 可选
 
 - "生成雨打窗户的音效"
 - "创建一段说'你好世界'的语音"
+- "用 ElevenLabs Voice Design v4 设计一个温暖的普通话旁白，先给我试听，选好再保存"
+- "用 ElevenLabs 根据这两段我自己的录音克隆声音，返回 Voice ID"
+- "把这段视频译配成英语和日语，保留背景音乐，分别保存音轨"
+- "用 Voice Changer v2 把这段录音换成低沉的音色，保留我的语气和停顿"
 
 **语音转文字：**
 

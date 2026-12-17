@@ -55,7 +55,7 @@ The project integrates with multiple AIGC APIs (configured via `.env`):
 - **Volcengine** (`volcengine-python-sdk[ark]` + raw HTTP OpenSpeech v3) - Image generation (Seedream), Video generation (Seedance 2.5 / 2.0), Speech synthesis / Voice Clone / Voice Design (Doubao Seed-TTS 2.0)
 - **Alibaba Bailian / DashScope** (`dashscope` + native HTTP) - Image generation/editing (Qwen Image 3.0), Text-to-Speech, and Video generation (Wan 3.0 all-in-one reference, HappyHorse)
 - **MiniMax** (raw HTTP video generation V2) - Video generation (Hailuo-03 / `MiniMax-H3`, 2K with native audio)
-- **ElevenLabs** (`elevenlabs`) - Audio, Speech, and Music generation; Speech-to-Text with Scribe v2
+- **ElevenLabs** (`elevenlabs` and `aiohttp`) - Audio, speech, music, Scribe v2 transcription, Voice Design v4, Instant Voice Cloning, Dubbing v2.5 and Voice Changer v2
 - **Tripo** (`tripo3d`) - 3D model generation, rigging, segmentation, and completion
 
 ### Current Skill Capabilities (genix)
@@ -63,6 +63,8 @@ The project integrates with multiple AIGC APIs (configured via `.env`):
 - **Image**: Text-to-Image, Image-to-Image, Multi-Image Fusion, Native Transparent Background, Hard-Mask / Markup Edits, Layer Decomposition, Direct Upscale (up to 8K), Animated GIF and Editable SVG output (Google Gemini Nano Banana 3, OpenAI GPT, Volcengine Seedream, DashScope Qwen Image 3.0)
 - **Video**: Text-to-Video, Image-to-Video, Audio-to-Video, Multi-modal Reference, Document/Webpage-to-Video (Volcengine Seedance, DashScope Wan 3.0, MiniMax Hailuo, DashScope HappyHorse, Google Veo, OpenAI Sora)
 - **Audio**: Sound Effects, Text-to-Speech, Voice Design, Voice Clone (ElevenLabs, DashScope, Volcengine)
+- **ElevenLabs voices**: Design previews and save a selected voice, create an instant clone from one or more recordings, and list personal Voice IDs with `list --all-owned`
+- **Recorded media**: Cross-language audio/video dubbing with FLAC, optional WebVTT and local FFmpeg video muxing (ElevenLabs Dubbing v2.5), same-language speech and singing conversion (ElevenLabs Voice Changer v2)
 - **Transcription**: Audio/Video-to-Text (ElevenLabs Scribe v2), JSON/TXT output, timestamps, speaker diarization, keyterm prompting
 - **Music**: Text-to-Music with vocals or instrumental (ElevenLabs, Google Lyria)
 - **3D Model**: Text-to-3D, Image-to-3D, Multiview-to-3D, Rigging & Animation, Segmentation, Completion (Tripo)

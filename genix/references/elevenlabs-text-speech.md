@@ -61,6 +61,8 @@ Empty text and text above the selected model's character limit are rejected befo
 
 ## Voice Selection
 
+Use the saved `voice_id` from [Voice Design v4](elevenlabs-voice-design.md) or a verified [Instant Voice Clone](elevenlabs-voice-clone.md). To look up personal Voice IDs, run `{python} {skill_dir}/scripts/elevenlabs-voice-design.py list --all-owned`.
+
 ### Using Voice ID
 
 Provide a voice ID directly with `-v`:

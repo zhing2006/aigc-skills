@@ -28,6 +28,10 @@ This manual provides detailed instructions for installing and using the Genix AI
 - [Audio Generation](#audio-generation)
   - [ElevenLabs Sound Effects](#elevenlabs-sound-effects)
   - [ElevenLabs Text-to-Speech](#elevenlabs-text-to-speech)
+  - [ElevenLabs Voice Design v4](#elevenlabs-voice-design-v4)
+  - [ElevenLabs Instant Voice Cloning](#elevenlabs-instant-voice-cloning)
+  - [ElevenLabs Dubbing v2.5](#elevenlabs-dubbing-v25)
+  - [ElevenLabs Voice Changer v2](#elevenlabs-voice-changer-v2)
   - [DashScope Text-to-Speech](#dashscope-text-to-speech)
   - [DashScope Voice Design](#dashscope-voice-design)
   - [DashScope Voice Clone](#dashscope-voice-clone)
@@ -260,6 +264,15 @@ The environment file has been renamed from `.env` to `.genix.env` to avoid confl
 - **Hard-Mask Editing**: `--mask` accepts a binary PNG mask and annotates input parts with `ImageMetadata` (`BASE_IMAGE` / `MASK`)
 - **Custom Pixel Dimensions & Reasoning Control**: supports `512` / `8K` presets, custom `WIDTHxHEIGHT` dimensions (e.g., `1536x768`), `--thinking-level minimal|medium|high`, `--person-generation`, Vertex AI MIME/quality options, and multi-layer output saving for prompt-driven layer decomposition and dense visual perception (depth, normals, segmentation)
 
+### New Features in v0.6.0
+
+- [ElevenLabs Voice Design v4](#elevenlabs-voice-design-v4) creates preview candidates from a description. Select one to save and reuse its Voice ID.
+- [Instant Voice Cloning](#elevenlabs-instant-voice-cloning) accepts multiple recordings of one speaker. Use `list --all-owned` to look up personal Voice IDs and available verification flags.
+- [Dubbing v2.5](#elevenlabs-dubbing-v25) supports multiple target languages, resume by project ID, FLAC mixes, optional WebVTT subtitles and MP4 output.
+- [Voice Changer v2](#elevenlabs-voice-changer-v2) converts recorded speech or singing in the original language.
+
+Reinstall the skill to refresh installed copies. The four scripts reuse `ELEVENLABS_API_KEY` and existing Python dependencies. Only MP4 assembly needs local FFmpeg or `imageio-ffmpeg`.
+
 ---
 
 ## Skills Overview
@@ -278,6 +291,10 @@ The environment file has been renamed from `.env` to `.genix.env` to avoid confl
 | Sora | OpenAI | Text, Image | Video | Cinematic video generation |
 | Sound Effects | ElevenLabs | Text | Audio | Sound effects, ambient sounds |
 | Text-to-Speech | ElevenLabs | Text | Audio | Voice narration, dialogue |
+| Voice Design v4 | ElevenLabs | Voice description, optional script | MP3 previews, JSON, selected Voice ID | Design and save a new character voice |
+| Instant Voice Cloning | ElevenLabs | One or more authorized recordings | Voice ID, verification status | Reuse a speaker’s voice |
+| Dubbing v2.5 | ElevenLabs | Audio, video, HTTPS media URL | FLAC, optional WebVTT and MP4 | Translate dialogue and songs across languages |
+| Voice Changer v2 | ElevenLabs | Recorded speech or singing | MP3, WAV, Opus | Change the voice while retaining the performance |
 | Text Scribe | ElevenLabs | Audio, Video, HTTPS media URL | JSON, Text | Scribe v2 transcription, timestamps and speaker diarization |
 | Text-to-Speech | DashScope | Text | Audio | Chinese/multilingual TTS, custom voices |
 | Voice Design | DashScope | Text | Voice | AI-designed custom voices |
@@ -799,6 +816,77 @@ See [Prompt Best Practices](../genix/references/elevenlabs-text-speech.md#prompt
   - MP3: `mp3_22050_32`, `mp3_44100_64`, `mp3_44100_128`, `mp3_44100_192`
   - PCM: `pcm_16000`, `pcm_22050`, `pcm_44100`, `pcm_48000`
   - Opus: `opus_48000_64`, `opus_48000_128`
+
+---
+
+### ElevenLabs Voice Design v4
+
+> "Design a calm Mandarin narrator in ElevenLabs. Give me the previews first."
+
+```bash
+{python} {skill_dir}/scripts/elevenlabs-voice-design.py preview "A warm adult female voice speaking standard Mandarin, low register, clear diction and unhurried pauses." -o "output/narrator"
+```
+
+Preview generation uses credits. The folder contains numbered MP3s and `previews.json`. To provide your own 100–1,000 character audition script, add `-t`. Otherwise ElevenLabs generates the script. Listen before saving a candidate to a voice slot.
+
+For example, after selecting candidate 2, run
+
+```bash
+{python} {skill_dir}/scripts/elevenlabs-voice-design.py create --manifest "output/narrator/previews.json" --index 2 -n "Narrator" --label language=zh
+```
+
+Use the returned `voice_id` with `-v` in ElevenLabs Text-to-Speech or Voice Changer. The preview’s `generated_voice_id` is only for selection. See the [Voice Design reference](../genix/references/elevenlabs-voice-design.md).
+
+### ElevenLabs Instant Voice Cloning
+
+> "Clone my voice from these two recordings in ElevenLabs and tell me if verification is required."
+
+```bash
+{python} {skill_dir}/scripts/elevenlabs-voice-clone.py create "take1.wav" "take2.mp3" -n "My narrator" --label language=en
+```
+
+This uploads the samples and adds one voice to your account. Use authorized recordings of a single speaker, ideally 1–2 minutes of consistent, clean speech in total. If `requires_verification` is true, complete verification in ElevenLabs before using the ID. If the status is unknown, check the account first.
+
+Both scripts use `ELEVENLABS_API_KEY` from `.genix.env`. Use `list` on either script for your designed voices or instant clones. To see all your own Voice IDs without library copies, run
+
+```bash
+{python} {skill_dir}/scripts/elevenlabs-voice-clone.py list --all-owned
+```
+
+See the [Instant Voice Cloning reference](../genix/references/elevenlabs-voice-clone.md) for sample formats, noise removal and verification.
+
+---
+
+### ElevenLabs Dubbing v2.5
+
+> "Dub interview.mp4 into US English and Japanese. Keep the original picture and save each soundtrack separately."
+
+```bash
+{python} {skill_dir}/scripts/elevenlabs-dubbing.py "interview.mp4" --source-language zh -t en-US -t ja --video --subtitles -o "output/interview"
+```
+
+ElevenLabs receives the original mix or an HTTPS media URL. Each target gets a FLAC soundtrack. `--subtitles` saves WebVTT when available. `--video` copies the picture into separate MP4 files with dubbed AAC audio. Lip movements stay unchanged. For MP4 output, use FFmpeg on PATH or install it in the Genix environment with `uv pip install --python "{python}" imageio-ffmpeg`.
+
+**Keep the project ID.** Creating a project prepays the first language. Additional languages are billed separately. Use `--no-wait` to submit without downloading. To resume, replace `PROJECT_ID` below and omit the source argument. The local original is used only to assemble the MP4.
+
+```bash
+{python} {skill_dir}/scripts/elevenlabs-dubbing.py --project-id PROJECT_ID -t ja --original-video "interview.mp4" -o "output/interview"
+```
+
+On resume, `-t` selects existing languages. Only use `--add-language` to request a new or failed target when the cost is authorized. See the [Dubbing reference](../genix/references/elevenlabs-dubbing.md) for URL inputs, language tags and recovery.
+
+### ElevenLabs Voice Changer v2
+
+> "Change the voice in my recording while keeping the words, timing and delivery."
+
+```bash
+{python} {skill_dir}/scripts/elevenlabs-voice-changer.py "dialogue.wav" -s "deep male" -o "output/line.mp3"
+{python} {skill_dir}/scripts/elevenlabs-voice-changer.py "vocals.wav" -v VOICE_ID --mode singing -f wav_48000 -o "output/vocals.wav"
+```
+
+For a cover that changes only the singer’s voice, the second command keeps the language and key. Supply a dry vocal track and mix the result back with the instrumental separately.
+
+Use `-s` for the first matching workspace voice or replace `VOICE_ID` with a specific voice ID. Each request uploads up to five minutes of audio for a paid conversion in the original language. For singing, use isolated vocals. For speech, adjust accent, intonation and cadence. Both tools reuse `ELEVENLABS_API_KEY` from `.genix.env`. See the [Voice Changer reference](../genix/references/elevenlabs-voice-changer.md).
 
 ---
 

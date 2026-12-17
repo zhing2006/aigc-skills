@@ -1,9 +1,9 @@
 ---
 name: genix
-description: Generate and edit images, videos, audio, music, and 3D assets, and transcribe audio/video with ElevenLabs Scribe v2. Use for media generation, image editing, multi-image fusion, speech, speech-to-text, transcription, music, video, or 3D requests.
+description: Generate and edit images, videos, audio, music, and 3D assets. Use for media generation, image editing, multi-image fusion, text-to-speech, voice design (音色设计), voice cloning (声音克隆), personal Voice ID lookup, speech-to-text transcription (ElevenLabs Scribe v2), audio/video dubbing across languages (Dubbing v2.5, 译配), and voice conversion for recorded speech or singing (Voice Changer v2, 换声).
 license: Apache 2.0. LICENSE.txt has complete terms
 metadata:
-  version: "0.5"
+  version: "0.6"
   author: zhing2006
 ---
 
@@ -22,7 +22,7 @@ The `{python}` placeholder in commands refers to the Genix virtual environment P
 
 1. **Select generation method**: Choose the appropriate method based on user request. If not specified, use the first method listed for that content type
 2. **Read reference file**: Read the corresponding reference file for the selected method
-3. **Prepare input**: For generation, optimize the prompt following the reference file's "Prompt Best Practices". For transcription, use the supplied audio/video unchanged; do not rewrite, translate, or invent speech
+3. **Prepare input**: For generation, optimize the prompt following the reference file's "Prompt Best Practices". For transcription, dubbing, voice cloning or voice conversion, pass the original recording unchanged. Preserve the wording for transcription and voice conversion. Translate only for dubbing.
 4. **Run**: Run the script with the input and parameters as instructed in the reference file
 5. **Report result**: Tell the user where the output file was saved. Do not read generated media; read transcript text only when the user asks to view or process it
 
@@ -43,6 +43,15 @@ The `{python}` placeholder in commands refers to the Genix virtual environment P
 - [Volcengine Voice Clone](references/volcengine-voice-clone.md)
 - [ElevenLabs Sound Effects](references/elevenlabs-sound-effect.md)
 - [ElevenLabs Text to Speech (v4 / v4 Turbo)](references/elevenlabs-text-speech.md)
+- [ElevenLabs Voice Design v4](references/elevenlabs-voice-design.md) generates previews from a description. Save the selected candidate to get a reusable Voice ID.
+- [ElevenLabs Instant Voice Cloning](references/elevenlabs-voice-clone.md) creates a reusable voice from authorized samples of one speaker. Check the verification flag before use.
+
+For "只列我自己的音色" or other personal ElevenLabs Voice ID requests, use `list --all-owned` in either voice creation script. Listing does not generate audio.
+
+## Existing Recordings
+
+- [ElevenLabs Dubbing v2.5](references/elevenlabs-dubbing.md) translates audio or video into other languages, including sung vocals. Resume an existing job by project ID to avoid paying twice.
+- [ElevenLabs Voice Changer v2](references/elevenlabs-voice-changer.md) changes the voice of speech or singing while keeping the original language. For a same-language cover (翻唱只换音色), use `--mode singing` and leave pitch unset to keep the key. Use text-to-speech for written scripts.
 
 ## Speech-to-Text Skills
 

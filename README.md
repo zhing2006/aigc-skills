@@ -19,6 +19,8 @@ AIGC generation skills for Claude Code and similar AI tools.
 | **Video** | Google Veo | Text-to-Video, Image-to-Video |
 | **Video** | OpenAI Sora | Text-to-Video, Image-to-Video |
 | **Audio** | ElevenLabs | Text-to-Speech (Eleven v4 / v4 Turbo), Sound Effects, Speech-to-Text (Scribe v2) |
+| **Voices** | ElevenLabs | [Voice Design v4](genix/references/elevenlabs-voice-design.md) from descriptions, [Instant Voice Cloning](genix/references/elevenlabs-voice-clone.md) from recordings, personal Voice ID lookup |
+| **Audio & Video** | ElevenLabs | [Dubbing v2.5](genix/references/elevenlabs-dubbing.md) for translated soundtracks, [Voice Changer v2](genix/references/elevenlabs-voice-changer.md) for recorded speech and singing |
 | **Audio** | DashScope Qwen-Audio-TTS 3.0 | WebSocket Text-to-Speech, Voice Design, Voice Clone |
 | **Audio** | Volcengine | Text-to-Speech (streaming, voice instructions, dialects), Voice Design, Voice Clone, Voice Management |
 | **Music** | ElevenLabs | Text-to-Music (instrumental/vocal) |
@@ -171,6 +173,10 @@ MINIMAX_API_BASE = "https://api.minimaxi.com"                     # Optional
 
 - "Generate sound effects of rain on a window"
 - "Create a text-to-speech audio saying 'Hello World'"
+- "Use ElevenLabs Voice Design v4 to preview a warm Mandarin narrator. Let me choose which voice to save"
+- "Use ElevenLabs to clone my own voice from these two recordings and return the Voice ID"
+- "Dub this video into English and Japanese, keeping the background music and saving separate audio tracks"
+- "Use Voice Changer v2 to give this recording a deeper voice while keeping my delivery"
 
 **Speech-to-Text:**
 

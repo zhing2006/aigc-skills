@@ -28,6 +28,10 @@
 - [音频生成](#音频生成)
   - [ElevenLabs 音效](#elevenlabs-音效)
   - [ElevenLabs 文字转语音](#elevenlabs-文字转语音)
+  - [ElevenLabs Voice Design v4 音色设计](#elevenlabs-voice-design-v4-音色设计)
+  - [ElevenLabs Instant Voice Cloning 即时声音克隆](#elevenlabs-instant-voice-cloning-即时声音克隆)
+  - [ElevenLabs Dubbing v2.5 跨语言译配](#elevenlabs-dubbing-v25-跨语言译配)
+  - [ElevenLabs Voice Changer v2 换声](#elevenlabs-voice-changer-v2-换声)
   - [DashScope 文字转语音](#dashscope-文字转语音)
   - [DashScope 音色设计](#dashscope-音色设计)
   - [DashScope 音色克隆](#dashscope-音色克隆)
@@ -260,6 +264,15 @@ MINIMAX_API_BASE = "https://api.minimaxi.com"                     # 可选
 - **二值硬遮罩编辑**：新增 `--mask`，通过 `ImageMetadata`（`BASE_IMAGE` / `MASK`）精确限定编辑区域
 - **自定义像素尺寸与思考深度**：新增 `512` / `8K` 档位、自定义 `WIDTHxHEIGHT` 像素尺寸（如 `1536x768`）、`--thinking-level minimal|medium|high`、`--person-generation`、Vertex AI 格式/压缩质量选项，以及多图层输出自动编号保存（适配图层分解与深度/法线/分割等提示词驱动视觉感知）
 
+### v0.6.0 新功能
+
+- [ElevenLabs Voice Design v4](#elevenlabs-voice-design-v4-音色设计) 根据描述生成试听，选定后保存为可复用的 Voice ID。
+- [即时声音克隆](#elevenlabs-instant-voice-cloning-即时声音克隆) 支持同一人的多段录音。使用 `list --all-owned` 可查询自己创建的 Voice ID 和平台提供的验证状态。
+- [Dubbing v2.5](#elevenlabs-dubbing-v25-跨语言译配) 支持多语言译配、按项目 ID 恢复和 FLAC 音轨下载，可选 WebVTT 字幕和 MP4 成片。
+- [Voice Changer v2](#elevenlabs-voice-changer-v2-换声) 支持在保留原语言的情况下替换说话或歌唱的音色。
+
+更新后请重新安装技能以同步本地副本。四个脚本复用 `ELEVENLABS_API_KEY` 和现有 Python 依赖。只有合成 MP4 需要本地 FFmpeg 或 `imageio-ffmpeg`。
+
 ---
 
 ## 技能概览
@@ -278,6 +291,10 @@ MINIMAX_API_BASE = "https://api.minimaxi.com"                     # 可选
 | Sora | OpenAI | 文字、图片 | 视频 | 电影级视频生成 |
 | Sound Effects | ElevenLabs | 文字 | 音频 | 音效、环境音 |
 | Text-to-Speech | ElevenLabs | 文字 | 音频 | 语音旁白、对话 |
+| Voice Design v4 | ElevenLabs | 音色描述、可选试听稿 | MP3 试听、JSON、选定后的 Voice ID | 设计并保存新角色音色 |
+| Instant Voice Cloning | ElevenLabs | 一段或多段已授权录音 | Voice ID、验证状态 | 复用说话人的音色 |
+| Dubbing v2.5 | ElevenLabs | 音频、视频、HTTPS 媒体地址 | FLAC，可选 WebVTT 和 MP4 | 对白和歌曲的跨语言译配 |
+| Voice Changer v2 | ElevenLabs | 说话录音或歌唱干声 | MP3、WAV、Opus | 保留表演，更换音色 |
 | Text Scribe | ElevenLabs | 音频、视频、HTTPS 媒体地址 | JSON、文字 | Scribe v2 转写、时间戳、说话人区分 |
 | 文字转语音 | DashScope | 文字 | 音频 | 中文/多语言语音、自定义音色 |
 | 音色设计 | DashScope | 文字 | 音色 | AI 设计自定义音色 |
@@ -799,6 +816,77 @@ alpha 通道是原生生成的，而非事后抠图，所以玻璃、烟雾、�
   - MP3：`mp3_22050_32`、`mp3_44100_64`、`mp3_44100_128`、`mp3_44100_192`
   - PCM：`pcm_16000`、`pcm_22050`、`pcm_44100`、`pcm_48000`
   - Opus：`opus_48000_64`、`opus_48000_128`
+
+---
+
+### ElevenLabs Voice Design v4 音色设计
+
+> “用 ElevenLabs 设计一个温暖的普通话女旁白，先给我试听，暂时别保存到账号。”
+
+```bash
+{python} {skill_dir}/scripts/elevenlabs-voice-design.py preview "标准普通话女声，三十岁左右，中低音区温暖清晰，语速舒缓，句末自然收住，适合讲述旅行故事。" -o "output/narrator"
+```
+
+生成试听会消耗额度。输出目录里有编号的 MP3 和 `previews.json`。可用 `-t` 提供 100–1,000 个字符的试听稿，省略时由服务自动生成。试听阶段不占用账号的音色名额。
+
+例如，选中第 2 个音色后，运行以下命令将它保存为“小沐”。
+
+```bash
+{python} {skill_dir}/scripts/elevenlabs-voice-design.py create --manifest "output/narrator/previews.json" --index 2 -n "小沐" --label language=zh
+```
+
+保存会使用一个音色名额。将返回的正式 `voice_id` 传给 ElevenLabs 文字转语音或换声脚本的 `-v` 参数。试听阶段的 `generated_voice_id` 仅用于选择候选音色。详见[音色设计参考文档](../genix/references/elevenlabs-voice-design.md)。
+
+### ElevenLabs Instant Voice Cloning 即时声音克隆
+
+> “用 ElevenLabs 根据这两段我自己的录音克隆声音，告诉我是否还需要验证。”
+
+```bash
+{python} {skill_dir}/scripts/elevenlabs-voice-clone.py create "take1.wav" "take2.mp3" -n "我的旁白" --label language=zh
+```
+
+这条命令会上传录音，在账号里创建一个音色。请使用同一人已授权的清晰录音，建议总长 1–2 分钟，尽量保持音量和语气一致。若 `requires_verification` 为 `true`，须先在 ElevenLabs 完成验证。状态未知时请先在账号里核对。
+
+两个脚本都复用 `.genix.env` 的 `ELEVENLABS_API_KEY`。各自的 `list` 命令分别列出自己的设计音色和即时克隆音色。只查自己创建的全部 Voice ID、排除公共音色和收藏项时，运行以下命令。
+
+```bash
+{python} {skill_dir}/scripts/elevenlabs-voice-clone.py list --all-owned
+```
+
+录音格式、降噪和验证说明详见[即时声音克隆参考文档](../genix/references/elevenlabs-voice-clone.md)。
+
+---
+
+### ElevenLabs Dubbing v2.5 跨语言译配
+
+> “把 interview.mp4 译配成美式英语和日语，保持原画质，另存两条独立音轨。”
+
+```bash
+{python} {skill_dir}/scripts/elevenlabs-dubbing.py "interview.mp4" --source-language zh -t en-US -t ja --video --subtitles -o "output/interview"
+```
+
+脚本会把原始音视频或 HTTPS 媒体地址发给 ElevenLabs，每种语言保存一条 FLAC 音轨。`--subtitles` 会在有字幕时保存 WebVTT 文件。`--video` 会复制原视频画面，配上对应的 AAC 音轨，按语言输出 MP4，不修改口型。输出 MP4 需要系统 PATH 中的 FFmpeg，也可以运行 `uv pip install --python "{python}" imageio-ffmpeg` 在 Genix 环境中安装。
+
+**请保留项目 ID。** 创建项目时会预收第一种语言的费用，后续每种语言单独计费。只提交任务时用 `--no-wait`。恢复时将下方 `PROJECT_ID` 替换为实际 ID，省略原始输入参数。这里的本地视频仅用于合成 MP4。
+
+```bash
+{python} {skill_dir}/scripts/elevenlabs-dubbing.py --project-id PROJECT_ID -t ja --original-video "interview.mp4" -o "output/interview"
+```
+
+恢复时，`-t` 只选取已有的语言。确认需要新增语言或重试失败的语言并接受相应费用时，再使用 `--add-language`。网址输入、语言代码和任务恢复详见[译配参考文档](../genix/references/elevenlabs-dubbing.md)。
+
+### ElevenLabs Voice Changer v2 换声
+
+> “把录音换成低沉的男声，保留原话、语气和停顿。”
+
+```bash
+{python} {skill_dir}/scripts/elevenlabs-voice-changer.py "dialogue.wav" -s "deep male" -o "output/line.mp3"
+{python} {skill_dir}/scripts/elevenlabs-voice-changer.py "vocals.wav" -v VOICE_ID --mode singing -f wav_48000 -o "output/vocals.wav"
+```
+
+翻唱只换音色时使用第二条命令，保留原语言、歌词和原调。输入人声干轨，输出换声后的人声，再与原伴奏另行混音。脚本不自动分离人声或混音。
+
+`-s` 使用工作区内第一个匹配的音色。指定音色时，将 `VOICE_ID` 换成实际 ID。每次转换都会上传录音并按时长计费，单段最长 5 分钟，语言保持不变。歌唱模式建议使用无伴奏干声，说话模式可调整口音、语调和节奏。两个工具都复用 `.genix.env` 中的 `ELEVENLABS_API_KEY`。详见[换声参考文档](../genix/references/elevenlabs-voice-changer.md)。
 
 ---
 
