@@ -219,14 +219,14 @@ MINIMAX_API_BASE = "https://api.minimaxi.com"                     # 可选
 - **MiniMax 海螺视频**：使用 `MiniMax-H3` 生成 2K 视频，自带同步音频——文生视频、图生视频（首帧、尾帧或首尾帧）、多模态参考并支持从参考音频迁移音色。时长为 4 到 15 秒之间的任意整数
 - **新增环境变量**：`MINIMAX_API_KEY`，以及可选的 `MINIMAX_API_BASE`
 - **文档补齐**：此前已发布的 DashScope HappyHorse 视频技能现已写入本手册
-- **火山引擎 Seedance 2.5**：`doubao-seedance-2-5-260628` 成为默认视频模型——30 秒连贯直出、最多 30 张参考图 / 10 个参考视频 / 10 段参考音频，并支持仅音频输入（无需参考图或视频）。4K 仍只能用 `doubao-seedance-2-0-260128`
+- **火山引擎 Seedance 2.5**：`doubao-seedance-2-5-260628` 在 v0.5.3 中成为默认视频模型——30 秒连贯直出、最多 30 张参考图 / 10 个参考视频 / 10 段参考音频，并支持仅音频输入（无需参考图或视频）
 - **`mov` 输出**：Seedance 2.5 可输出高色彩精度的 `mov`（yuv444p + PCM），适用于调色、抠像、合成；视频编辑/延长链路建议输入输出都用 mov
 - **排队与超时控制**：Seedance 技能新增 `--priority`（0-9，插队到低优先级排队任务之前）与 `--expires-after`（3600-259200 秒后未完成的任务标记为 `expired`）
 - **复用 `VOLCENGINE_API_KEY`**——无需新增环境变量
 
 ### v0.5.5 新功能
 
-- **Seedance 2.5 支持 1080p**：`doubao-seedance-2-5-260628` 现已支持 `-r 1080p`，输出采用 10bit 位深 + H.265/HEVC 编码（满足 HDR 需求）——若播放器不兼容，请使用 VLC、MPV 或 QuickTime Player。4K 仍只有 `doubao-seedance-2-0-260128` 支持
+- **Seedance 2.5 支持 1080p**：`doubao-seedance-2-5-260628` 现已支持 `-r 1080p`，输出采用 10bit 位深 + H.265/HEVC 编码（满足 HDR 需求）——若播放器不兼容，请使用 VLC、MPV 或 QuickTime Player
 
 ### v0.5.6 新功能
 
@@ -273,6 +273,12 @@ MINIMAX_API_BASE = "https://api.minimaxi.com"                     # 可选
 
 更新后请重新安装技能以同步本地副本。四个脚本复用 `ELEVENLABS_API_KEY` 和现有 Python 依赖。只有合成 MP4 需要本地 FFmpeg 或 `imageio-ffmpeg`。
 
+### v0.6.1 新功能
+
+- [Seedance](#volcengine-seedance) 默认使用 2.6，保留 720p、5 秒的默认设置。需要复用之前的模型时请指定 `-m doubao-seedance-2-5-260628`。
+- 新增 2.6 Flash、2.5 Flash 和 2.5 标准版 4K 输出。使用 `--task-type` 区分参考生成、编辑和延长。
+- 重新运行安装脚本可同步技能并升级至 `volcengine-python-sdk>=5.0.64`。沿用 `VOLCENGINE_API_KEY`，请在火山方舟开通所选模型。若模型不可用，脚本不会自动切换到其他模型。
+
 ---
 
 ## 技能概览
@@ -283,7 +289,7 @@ MINIMAX_API_BASE = "https://api.minimaxi.com"                     # 可选
 | GPT Image | OpenAI | 文字、图片 | 图像、GIF、SVG | 图像生成、编辑、标注引导编辑、透明背景、动图 GIF 与 SVG（GPT Image 2.6 Flare / Sunburst） |
 | Seedream | Volcengine | 文字、图片 | 图像 | 中英文文字渲染、多图融合、组图生成 |
 | 千问图像 3.0 | DashScope | 文字、1-3 张图片 | 图像 | 文字渲染、精准编辑、多图融合（邀测） |
-| Seedance | Volcengine | 文字、图片、视频、音频 | 视频 | 多模态视频生成，带同步音频（默认）。2.5 用于 30 秒长镜头、仅音频输入与最高 1080p；2.0 用于 4K |
+| Seedance | Volcengine | 文字、图片、视频、音频 | 视频 | 默认 2.6，支持同步音频和多模态参考。2.6 和 2.5 标准版支持 4K，Flash 用于快速预览 |
 | 万相 3.0 | DashScope | 文字、图片、视频、音频、文档、网页 | 视频 | 全能参考视频生成；本技能集中唯一支持把文档或网页变成视频的选项。最长 30 秒 / 30fps |
 | 海螺 | MiniMax | 文字、图片、视频、音频 | 视频 | 2K 视频，原生音频，可从参考音频迁移音色 |
 | HappyHorse | DashScope | 文字、图片、视频 | 视频 | 物理真实的运动、参考生视频、视频编辑 |
@@ -531,25 +537,43 @@ alpha 通道是原生生成的，而非事后抠图，所以玻璃、烟雾、�
 
 > "创建一段微距镜头露珠从花瓣滑落的无声慢动作视频"
 
-#### 30 秒长镜头（Seedance 2.5）
+#### 30 秒长镜头（Seedance 2.6 / 2.5）
 
 > "做一段 30 秒一镜到底的视频：清晨的旧书店，店主推开木门，尘埃在晨光中浮动，一位年轻女子走进来，店主指向角落的旧书说'你要找的，一直在那里。'"
 
-#### 音频驱动视频（Seedance 2.5）
+#### 音频驱动视频（Seedance 2.6 / 2.5）
 
 > "用这段鼓点生成视频：霓虹灯下的雨夜街道，光斑随节拍明暗起伏"
 > （只附上一个音频文件）
 
-**支持的选项**：
+#### 模型与参考素材上限
 
-- 模型：`doubao-seedance-2-5-260628`（默认，30 秒 / 仅音频输入 / `mov`，最高 1080p）、`doubao-seedance-2-0-260128`（4K 的唯一选项）、`doubao-seedance-2-0-fast-260128`（更快）、`doubao-seedance-2-0-mini-260615`（最便宜）
-- 宽高比：`16:9`、`4:3`、`1:1`、`3:4`、`9:16`、`21:9`、`adaptive`（自适应，默认）——Seedance 2.5 的首帧任务与视频编辑/延长任务强制 `adaptive`
-- 时长：Seedance 2.5 为 `4` 到 `30` 秒，2.0 系列为 `4` 到 `15` 秒，或 `-1` 自动选择
-- 分辨率：`480p`、`720p`（默认）、`1080p`、`4k`——fast/mini 模型最高 `720p`，`4k` 需要 `doubao-seedance-2-0-260128`。Seedance 2.5 的 `1080p` 与 Seedance 2.0 的 `4k` 均为 10bit H.265 编码
-- 输出格式：`mp4`（默认）或高色彩精度的 `mov`（仅 Seedance 2.5）
-- 音频：默认开启（同步对话、音效、音乐），输出始终为单声道
-- 多模态输入：Seedance 2.5 最多 30 张参考图片、10 个视频、10 段音频（视频与音频总时长各 ≤30 秒）；2.0 系列为 9 / 3 / 3（总时长各 ≤15 秒）。仅传音频只有 2.5 支持
-- 排队控制：优先级 `0`-`9`，任务超时 `3600`-`259200` 秒（默认 48 小时）
+| 模型 | `-m` 模型 ID | 分辨率 | 图片 / 视频 / 音频 |
+| --- | --- | --- | --- |
+| 2.6（默认） | `doubao-seedance-2-6-261215` | 720p、1080p、4k | 30 / 10 / 10 |
+| 2.6 Flash | `doubao-seedance-2-6-flash-261215` | 480p、720p、1080p | 10 / 5 / 5 |
+| 2.5 | `doubao-seedance-2-5-260628` | 480p、720p、1080p、4k | 30 / 10 / 10 |
+| 2.5 Flash | `doubao-seedance-2-5-flash-261115` | 480p、720p | 10 / 5 / 5 |
+| 2.0 | `doubao-seedance-2-0-260128` | 480p、720p、1080p、4k | 9 / 3 / 3 |
+| 2.0 Fast / Mini | `doubao-seedance-2-0-fast-260128` / `doubao-seedance-2-0-mini-260615` | 480p、720p | 9 / 3 / 3 |
+
+- 默认 720p、5 秒，生成同步音频。2.6 和 2.5 系列时长 4–30 秒，2.0 系列 4–15 秒。`-d -1` 自动决定时长。参考视频和参考音频分开计算总时长，2.6 和 2.5 系列各限 30 秒，2.0 系列各限 15 秒。
+- 支持 `16:9`、`4:3`、`1:1`、`3:4`、`9:16`、`21:9` 和 `adaptive`（默认）。2.6 和 2.5 系列的首帧、首尾帧、编辑和延长任务必须使用 `adaptive`。
+- 2.6 和 2.5 系列（含 Flash）都支持仅音频输入和 `--output-format mov`，默认输出 MP4。
+- `--priority` 为 0–9。`--expires-after` 为 3600–259200 秒，默认 48 小时。
+
+#### 参考生成、编辑和延长
+
+2.6 和 2.5 系列可通过 `--task-type` 指定意图。`auto` 默认根据提示词和素材判断，`reference` 用至少一份参考素材创作新视频。`edit` 和 `extend` 都需要 `--ref-video`（公网 HTTP(S) 地址或 `asset://` 素材 ID）。编辑时原视频须为 4–30 秒，脚本自动设 `-d -1`，延长时可自行指定时长。提示词请写明对应动作。2.0 系列保持默认 `auto`。
+
+```bash
+{python} {skill_dir}/scripts/volcengine-seedance.py "海面日出，镜头缓慢推进" -r 4k -o sunrise.mp4
+{python} {skill_dir}/scripts/volcengine-seedance.py "预览海面日出" -m doubao-seedance-2-6-flash-261215 -r 480p -o preview.mp4
+{python} {skill_dir}/scripts/volcengine-seedance.py "把@视频1的天空改成晚霞" --task-type edit --ref-video https://example.com/coast.mp4 -o edit.mp4
+{python} {skill_dir}/scripts/volcengine-seedance.py "向后延长@视频1，帆船逐渐驶远" --task-type extend --ref-video https://example.com/coast.mp4 -d 8 -o longer.mp4
+```
+
+示例中的视频地址请换成可访问的素材。更多用法见 [Seedance 参数参考](../genix/references/volcengine-seedance.md)。
 
 ---
 
@@ -1344,7 +1368,7 @@ AI 会创建图像（如 `lion_savanna.png`）。
 3. **使用合适的工具**：
    - Google Gemini：最适合初始概念和风格迁移
    - OpenAI GPT：最适合精确编辑和透明素材
-   - Volcengine Seedance：综合最优的默认选择，也是视频编辑的唯一选项。30 秒长镜头、音频驱动视频与 1080p 用 Seedance 2.5；4K 用 `doubao-seedance-2-0-260128`
+   - Volcengine Seedance 默认用 2.6。4K 成片选择标准版，快速预览选择 2.6 Flash。编辑或延长视频请指定 `--task-type edit` 或 `--task-type extend`。
    - DashScope 万相 3.0：把文档或网页变成视频的唯一选项；也适合在单一模型内做全能参考输入与自适应构图
    - MiniMax 海螺：需要 2K 输出或从参考音频迁移音色时使用
    - DashScope HappyHorse：追求物理真实的运动时使用

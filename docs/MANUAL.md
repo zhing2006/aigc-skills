@@ -219,14 +219,14 @@ The environment file has been renamed from `.env` to `.genix.env` to avoid confl
 - **MiniMax Hailuo Video**: 2K video generation with native synchronized audio using `MiniMax-H3` — Text-to-Video, Image-to-Video (first frame, last frame, or both), and Multi-modal Reference with voice transfer from reference audio. Durations are any integer from 4 to 15 seconds
 - **New Environment Variables**: `MINIMAX_API_KEY`, plus optional `MINIMAX_API_BASE`
 - **Documentation**: The DashScope HappyHorse video skill (shipped earlier) is now documented in this manual
-- **Volcengine Seedance 2.5**: `doubao-seedance-2-5-260628` is now the default video model — 30-second coherent single-pass output, up to 30 reference images / 10 reference videos / 10 reference audio clips, and audio-only input (no reference image or video needed). `doubao-seedance-2-0-260128` remains the only choice for 4K
+- **Volcengine Seedance 2.5**: `doubao-seedance-2-5-260628` became the default video model in v0.5.3 — 30-second coherent single-pass output, up to 30 reference images / 10 reference videos / 10 reference audio clips, and audio-only input (no reference image or video needed)
 - **`mov` Output**: Seedance 2.5 can render high colour-precision `mov` (yuv444p + PCM) for grading, keying, and compositing — recommended on both sides of a video edit/extend chain
 - **Queue and Timeout Control**: New `--priority` (0-9, jumps ahead of lower-priority queued tasks) and `--expires-after` (3600-259200 seconds before an unfinished task is marked `expired`) options on the Seedance skill
 - **Reuses `VOLCENGINE_API_KEY`** — no new environment variables
 
 ### New Features in v0.5.5
 
-- **Seedance 2.5 at 1080p**: `doubao-seedance-2-5-260628` now accepts `-r 1080p`, output in 10-bit H.265 (HDR-ready) — use VLC, MPV, or QuickTime Player if a consumer player refuses it. `doubao-seedance-2-0-260128` is still the only model that reaches 4K
+- **Seedance 2.5 at 1080p**: `doubao-seedance-2-5-260628` now accepts `-r 1080p`, output in 10-bit H.265 (HDR-ready) — use VLC, MPV, or QuickTime Player if a consumer player refuses it
 
 ### New Features in v0.5.6
 
@@ -273,6 +273,12 @@ The environment file has been renamed from `.env` to `.genix.env` to avoid confl
 
 Reinstall the skill to refresh installed copies. The four scripts reuse `ELEVENLABS_API_KEY` and existing Python dependencies. Only MP4 assembly needs local FFmpeg or `imageio-ffmpeg`.
 
+### New Features in v0.6.1
+
+- [Seedance](#volcengine-seedance) now defaults to 2.6 at 720p for 5 seconds. Pin `-m doubao-seedance-2-5-260628` to keep the previous model.
+- Added 2.6 Flash, 2.5 Flash and 4K for standard 2.5. Use `--task-type` to select reference generation, editing or extension.
+- Rerun setup to refresh installed copies and upgrade to `volcengine-python-sdk>=5.0.64`. Reuse `VOLCENGINE_API_KEY` and enable the selected model in Ark. The script never switches models automatically.
+
 ---
 
 ## Skills Overview
@@ -283,7 +289,7 @@ Reinstall the skill to refresh installed copies. The four scripts reuse `ELEVENL
 | GPT Image | OpenAI | Text, Images | Image, GIF, SVG | Image generation, editing, markup-guided edits, transparent backgrounds, animated GIF and SVG (GPT Image 2.6 Flare / Sunburst) |
 | Seedream | Volcengine | Text, Images | Image | Chinese/English text rendering, multi-image fusion, group generation |
 | Qwen Image 3.0 | DashScope | Text, 1-3 Images | Image | Text rendering, precise editing, multi-image fusion (invite-only) |
-| Seedance | Volcengine | Text, Image, Video, Audio | Video | Multi-modal video generation with audio (default). 2.5 for 30-second takes, audio-only input and up to 1080p; 2.0 for 4K |
+| Seedance | Volcengine | Text, Image, Video, Audio | Video | 2.6 by default, synchronized audio and multimodal references. Standard 2.6 and 2.5 for 4K, Flash for previews |
 | Wan 3.0 | DashScope | Text, Image, Video, Audio, Document, Webpage | Video | All-in-one reference video; the only skill that turns a document or webpage into video. 30s at 30fps |
 | Hailuo | MiniMax | Text, Image, Video, Audio | Video | 2K video with native audio, voice transfer from reference audio |
 | HappyHorse | DashScope | Text, Image, Video | Video | Physically realistic motion, reference-to-video, video editing |
@@ -531,25 +537,43 @@ Best for: Multi-modal video generation, video editing/extending, synchronized au
 
 > "Create a silent video of dewdrops sliding off flower petals in slow motion, macro lens"
 
-#### 30-Second Single Take (Seedance 2.5)
+#### 30-Second Single Take (Seedance 2.6 / 2.5)
 
 > "Make a 30 second video in one take: an old bookshop at dawn, the owner opens the door, dust drifts in the light, a young woman walks in, and he points to a book in the corner and says 'What you're looking for has always been right there.'"
 
-#### Audio-Driven Video (Seedance 2.5)
+#### Audio-Driven Video (Seedance 2.6 / 2.5)
 
 > "Generate a video driven by this drum track — a neon-lit rainy street where the light pulses with the beat"
 > (attach only an audio file)
 
-**Supported Options**:
+#### Models and reference limits
 
-- Models: `doubao-seedance-2-5-260628` (default, 30 s / audio-only / `mov`, max 1080p), `doubao-seedance-2-0-260128` (the only 4K option), `doubao-seedance-2-0-fast-260128` (faster), `doubao-seedance-2-0-mini-260615` (cheapest)
-- Aspect Ratios: `16:9`, `4:3`, `1:1`, `3:4`, `9:16`, `21:9`, `adaptive` (default) — Seedance 2.5 forces `adaptive` for first-frame and video edit/extend tasks
-- Durations: Seedance 2.5 `4` to `30` seconds, 2.0 series `4` to `15` seconds, or `-1` for auto
-- Resolutions: `480p`, `720p` (default), `1080p`, `4k` — the fast/mini models stop at `720p`, and `4k` requires `doubao-seedance-2-0-260128`. Seedance 2.5 `1080p` and Seedance 2.0 `4k` are 10-bit H.265
-- Output format: `mp4` (default) or `mov` for high colour precision (Seedance 2.5 only)
-- Audio: Enabled by default (synchronized dialogue, SFX, music), always mono
-- Multi-modal input: Seedance 2.5 up to 30 reference images, 10 videos, 10 audios (≤30 s total each); 2.0 series up to 9 / 3 / 3 (≤15 s total each). Audio alone works on 2.5 only
-- Queue control: priority `0`-`9`, and a task timeout of `3600`-`259200` seconds (default 48 h)
+| Model | Model ID for `-m` | Resolutions | Images / videos / audio clips |
+| --- | --- | --- | --- |
+| 2.6 (default) | `doubao-seedance-2-6-261215` | 720p, 1080p, 4k | 30 / 10 / 10 |
+| 2.6 Flash | `doubao-seedance-2-6-flash-261215` | 480p, 720p, 1080p | 10 / 5 / 5 |
+| 2.5 | `doubao-seedance-2-5-260628` | 480p, 720p, 1080p, 4k | 30 / 10 / 10 |
+| 2.5 Flash | `doubao-seedance-2-5-flash-261115` | 480p, 720p | 10 / 5 / 5 |
+| 2.0 | `doubao-seedance-2-0-260128` | 480p, 720p, 1080p, 4k | 9 / 3 / 3 |
+| 2.0 Fast / Mini | `doubao-seedance-2-0-fast-260128` / `doubao-seedance-2-0-mini-260615` | 480p, 720p | 9 / 3 / 3 |
+
+- Defaults are 720p, 5 seconds and synchronized audio. Use 4–30 seconds on 2.6/2.5, 4–15 seconds on 2.0 or `-d -1` for automatic duration. Reference video and audio each have a separate total duration cap of 30 seconds on 2.6/2.5 or 15 seconds on 2.0.
+- Choose `16:9`, `4:3`, `1:1`, `3:4`, `9:16`, `21:9` or `adaptive` (default). First-frame, first+last-frame, edit and extend tasks require `adaptive` on 2.6/2.5.
+- All 2.6 and 2.5 models including Flash support audio-only input and `--output-format mov`. MP4 is the default.
+- Queue controls include `--priority` (0–9) and `--expires-after` (3600–259200 seconds, default 48 hours).
+
+#### Reference generation, editing and extension
+
+Use `--task-type` with reference media on 2.6/2.5. The default `auto` infers intent. Choose `reference` to generate a new clip from one or more references. Both `edit` and `extend` need `--ref-video` with a public HTTP(S) URL or `asset://` ID. An edit requires a 4–30 second source and automatically uses `-d -1`. Extensions allow custom duration. State the same action in the prompt. Leave 2.0 at `auto`.
+
+```bash
+{python} {skill_dir}/scripts/volcengine-seedance.py "Slow push toward a sunrise at sea" -r 4k -o sunrise.mp4
+{python} {skill_dir}/scripts/volcengine-seedance.py "Sunrise at sea" -m doubao-seedance-2-6-flash-261215 -r 480p -o preview.mp4
+{python} {skill_dir}/scripts/volcengine-seedance.py "Replace the sky in @Video1 with a sunset" --task-type edit --ref-video https://example.com/coast.mp4 -o edit.mp4
+{python} {skill_dir}/scripts/volcengine-seedance.py "Extend @Video1 as the boat sails away" --task-type extend --ref-video https://example.com/coast.mp4 -d 8 -o longer.mp4
+```
+
+Replace the sample URL with an accessible clip. See the [Seedance reference](../genix/references/volcengine-seedance.md) for more examples.
 
 ---
 
@@ -1344,7 +1368,7 @@ Result: A complete set of game assets from a single creative session, ready for 
 3. **Use Appropriate Tools**:
    - Google Gemini: Best for initial concepts and style transfer
    - OpenAI GPT: Best for precise edits and transparent assets
-   - Volcengine Seedance: Best all-round default, and the only option for video editing. Seedance 2.5 for 30-second takes, audio-driven video and 1080p; `doubao-seedance-2-0-260128` for 4K
+   - Use Volcengine Seedance 2.6 by default, standard 2.6 for 4K and 2.6 Flash for previews. Select `--task-type edit` or `--task-type extend` to modify or continue a video.
    - DashScope Wan 3.0: The only option for turning a document or webpage into video; also good for all-in-one reference input and adaptive framing in a single model
    - MiniMax Hailuo: Best for 2K output and transferring a voice from reference audio
    - DashScope HappyHorse: Best for physically realistic motion

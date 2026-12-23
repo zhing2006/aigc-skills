@@ -1,26 +1,6 @@
-"""
-Volcengine Seedance 2.5 / 2.0 - Text/Image/Audio/Multi-modal to Video Generation
+"""Generate and manage Volcengine Seedance 2.6, 2.5 and 2.0 video tasks.
 
-Subcommands:
-  generate  Create a video generation task (default)
-  get       Get a single video generation task
-  list      List video generation tasks
-  delete    Delete a video generation task
-
-Supported models (resolutions | duration | max ref images/videos/audios):
-  - doubao-seedance-2-5-260628 (default):  480p, 720p, 1080p         | 4-30s | 30/10/10
-  - doubao-seedance-2-0-260128 (full):     480p, 720p, 1080p, 4k     | 4-15s | 9/3/3
-  - doubao-seedance-2-0-fast-260128:       480p, 720p                | 4-15s | 9/3/3
-  - doubao-seedance-2-0-mini-260615:       480p, 720p                | 4-15s | 9/3/3
-Supported ratios: 16:9, 4:3, 1:1, 3:4, 9:16, 21:9, adaptive
-  - Seedance 2.5 forces `adaptive` for first-frame / first+last-frame tasks; the
-    output ratio follows the first frame.
-Durations accept -1 to let the model pick a length.
-
-Seedance 2.5 only:
-  - mov output (--output-format mov) for high colour-precision editing pipelines
-  - audio-only input (--ref-audio with no reference image or video)
-  - 30-second coherent single-pass output
+Use generate (default), get, list or delete. See generate --help for options.
 """
 
 import argparse
@@ -29,7 +9,8 @@ import base64
 import mimetypes
 import os
 import sys
-from datetime import datetime, timezone
+from dataclasses import dataclass, replace
+from datetime import UTC, datetime
 from pathlib import Path
 
 import aiofiles
@@ -37,61 +18,55 @@ from dotenv import load_dotenv
 from volcenginesdkarkruntime import Ark
 
 
-MODEL_SEEDANCE_2_5 = "doubao-seedance-2-5-260628"
+@dataclass(frozen=True)
+class ModelCapabilities:
+    resolutions: tuple[str, ...]
+    max_duration: int
+    max_images: int
+    max_videos: int
+    max_audios: int
+    audio_only: bool = False
+    output_format: bool = False
+    adaptive_frames: bool = False
+    task_types: bool = False
 
-SUPPORTED_MODELS = [
-    MODEL_SEEDANCE_2_5,
-    "doubao-seedance-2-0-260128",
-    "doubao-seedance-2-0-fast-260128",
-    "doubao-seedance-2-0-mini-260615",
-]
-SUPPORTED_RESOLUTIONS = ["480p", "720p", "1080p", "4k"]
-# Per-model resolution support. The 2.0 fast/mini variants top out at 720p; 4k is
-# exclusive to the full 2.0 model. Seedance 2.5 renders 1080p in 10-bit H.265.
-RESOLUTION_SUPPORT = {
-    MODEL_SEEDANCE_2_5: ["480p", "720p", "1080p"],
-    "doubao-seedance-2-0-260128": ["480p", "720p", "1080p", "4k"],
-    "doubao-seedance-2-0-fast-260128": ["480p", "720p"],
-    "doubao-seedance-2-0-mini-260615": ["480p", "720p"],
+
+DEFAULT_MODEL = "doubao-seedance-2-6-261215"
+STANDARD = ModelCapabilities(
+    resolutions=("720p", "1080p", "4k"),
+    max_duration=30, max_images=30, max_videos=10, max_audios=10,
+    audio_only=True, output_format=True, adaptive_frames=True, task_types=True,
+)
+FLASH = replace(
+    STANDARD, resolutions=("480p", "720p", "1080p"),
+    max_images=10, max_videos=5, max_audios=5,
+)
+LEGACY = ModelCapabilities(
+    resolutions=("480p", "720p"), max_duration=15,
+    max_images=9, max_videos=3, max_audios=3,
+)
+ALL_RESOLUTIONS = ("480p", "720p", "1080p", "4k")
+MODEL_CAPABILITIES = {
+    DEFAULT_MODEL: STANDARD,
+    "doubao-seedance-2-6-flash-261215": FLASH,
+    "doubao-seedance-2-5-260628": replace(STANDARD, resolutions=ALL_RESOLUTIONS),
+    "doubao-seedance-2-5-flash-261115": replace(FLASH, resolutions=("480p", "720p")),
+    "doubao-seedance-2-0-260128": replace(LEGACY, resolutions=ALL_RESOLUTIONS),
+    "doubao-seedance-2-0-fast-260128": LEGACY,
+    "doubao-seedance-2-0-mini-260615": LEGACY,
 }
+TASK_TYPES = ("auto", "reference", "edit", "extend")
 SUPPORTED_RATIOS = ["16:9", "4:3", "1:1", "3:4", "9:16", "21:9", "adaptive"]
 SUPPORTED_STATUSES = ["queued", "running", "succeeded", "failed", "cancelled", "expired"]
 # Statuses that end a task without producing a video. Polling must stop on these.
 TERMINAL_FAILURE_STATUSES = {"failed", "cancelled", "expired"}
-DEFAULT_MODEL = MODEL_SEEDANCE_2_5
 DEFAULT_BASE_URL = "https://ark.cn-beijing.volces.com/api/v3"
 POLL_INTERVAL = 10
 
-# Seedance 2.5 generates up to 30 coherent seconds; the 2.0 series stops at 15.
-DURATION_RANGE = {MODEL_SEEDANCE_2_5: (4, 30)}
-DEFAULT_DURATION_RANGE = (4, 15)
-
-# Per-request reference-asset counts. `seconds` is the combined video/audio duration
-# cap the API enforces — reported in error messages, not checked locally (the script
-# never decodes media).
-MEDIA_LIMITS = {
-    MODEL_SEEDANCE_2_5: {"images": 30, "videos": 10, "audios": 10, "seconds": 30},
-}
-DEFAULT_MEDIA_LIMITS = {"images": 9, "videos": 3, "audios": 3, "seconds": 15}
-
-# Seedance 2.5 exclusives.
-AUDIO_ONLY_MODELS = {MODEL_SEEDANCE_2_5}
-OUTPUT_FORMAT_MODELS = {MODEL_SEEDANCE_2_5}
-ADAPTIVE_ONLY_FRAME_MODELS = {MODEL_SEEDANCE_2_5}
 SUPPORTED_OUTPUT_FORMATS = ["mp4", "mov"]
 
 PRIORITY_RANGE = (0, 9)
 EXPIRES_AFTER_RANGE = (3600, 259200)
-
-
-def duration_range(model: str) -> tuple[int, int]:
-    """Return the (min, max) duration in seconds allowed for a model."""
-    return DURATION_RANGE.get(model, DEFAULT_DURATION_RANGE)
-
-
-def media_limits(model: str) -> dict[str, int]:
-    """Return the reference-asset limits for a model."""
-    return MEDIA_LIMITS.get(model, DEFAULT_MEDIA_LIMITS)
 
 
 def get_client() -> Ark:
@@ -151,7 +126,7 @@ def format_timestamp(ts: int | None) -> str:
     """Format a Unix timestamp to human-readable string."""
     if not ts:
         return "-"
-    return datetime.fromtimestamp(ts, tz=timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
+    return datetime.fromtimestamp(ts, tz=UTC).strftime("%Y-%m-%d %H:%M:%S UTC")
 
 
 # ──────────────────────────── generate ────────────────────────────
@@ -167,7 +142,7 @@ async def generate_video(
     model: str = DEFAULT_MODEL,
     resolution: str = "720p",
     ratio: str | None = None,
-    duration: int = 5,
+    duration: int | None = None,
     generate_audio: bool = True,
     watermark: bool = False,
     web_search: bool = False,
@@ -176,48 +151,59 @@ async def generate_video(
     priority: int | None = None,
     expires_after: int | None = None,
     output_path: str | None = None,
+    task_type: str = "auto",
 ) -> Path:
-    """Generate a video using Volcengine Seedance 2.5 / 2.0."""
-    if model not in SUPPORTED_MODELS:
-        raise ValueError(f"Unsupported model: {model}. Supported: {SUPPORTED_MODELS}")
-
-    allowed_resolutions = RESOLUTION_SUPPORT.get(model, SUPPORTED_RESOLUTIONS)
-    if resolution not in allowed_resolutions:
+    """Validate the model and task before submitting a generation request."""
+    if model not in MODEL_CAPABILITIES:
+        raise ValueError(f"Unsupported model: {model}. Supported: {list(MODEL_CAPABILITIES)}")
+    caps = MODEL_CAPABILITIES[model]
+    if resolution not in caps.resolutions:
         raise ValueError(
             f"Model {model} does not support resolution '{resolution}'. "
-            f"Supported: {allowed_resolutions}"
+            f"Supported: {', '.join(caps.resolutions)}"
         )
+    if task_type not in TASK_TYPES:
+        raise ValueError(f"Unsupported task type: {task_type}. Supported: {TASK_TYPES}")
+    if task_type != "auto" and not caps.task_types:
+        raise ValueError(f"Model {model} does not support --task-type {task_type}")
+
+    has_refs = bool(ref_images or ref_videos or ref_audios)
+    if last_frame and not first_frame:
+        raise ValueError("Last frame requires first frame to be set")
+    if first_frame and has_refs:
+        raise ValueError("First/last frames cannot be combined with reference media")
+    if task_type == "reference" and not has_refs:
+        raise ValueError("--task-type reference requires --ref-image, --ref-video or --ref-audio")
+    if task_type in ("edit", "extend") and not ref_videos:
+        raise ValueError(f"--task-type {task_type} requires --ref-video")
+
+    if not (prompt or first_frame or has_refs):
+        raise ValueError("At least a text prompt or input media is required")
 
     if ratio is not None and ratio not in SUPPORTED_RATIOS:
         raise ValueError(f"Unsupported ratio: {ratio}. Supported: {SUPPORTED_RATIOS}")
-
-    # Seedance 2.5 always matches the output ratio to the first frame, so an explicit
-    # ratio is rejected by the API rather than ignored.
-    if model in ADAPTIVE_ONLY_FRAME_MODELS and first_frame and ratio not in (None, "adaptive"):
-        raise ValueError(
-            f"Model {model} only supports ratio 'adaptive' for first-frame / "
-            f"first+last-frame tasks; the output follows the first frame's ratio"
-        )
     effective_ratio = ratio or "adaptive"
+    if effective_ratio != "adaptive":
+        if first_frame and caps.adaptive_frames:
+            raise ValueError(f"Model {model} requires ratio 'adaptive' for first/last frames")
+        if task_type in ("edit", "extend"):
+            raise ValueError(f"--task-type {task_type} requires ratio 'adaptive'")
 
-    min_duration, max_duration = duration_range(model)
-    if duration != -1 and not min_duration <= duration <= max_duration:
+    # Distinguish an omitted duration from an explicit -d 5 on an edit.
+    if duration is None:
+        duration = -1 if task_type == "edit" else 5
+    if task_type == "edit" and duration != -1:
+        raise ValueError("--task-type edit requires -d -1 to match the source video")
+    if duration != -1 and not 4 <= duration <= caps.max_duration:
         raise ValueError(
-            f"Model {model} requires duration {min_duration}-{max_duration} seconds, "
-            f"or -1 for auto"
+            f"Model {model} requires duration 4-{caps.max_duration} seconds, or -1 for auto"
         )
 
     if output_format is not None:
         if output_format not in SUPPORTED_OUTPUT_FORMATS:
-            raise ValueError(
-                f"Unsupported output format: {output_format}. "
-                f"Supported: {SUPPORTED_OUTPUT_FORMATS}"
-            )
-        if model not in OUTPUT_FORMAT_MODELS:
-            raise ValueError(
-                f"Model {model} does not support --output-format. "
-                f"Supported models: {sorted(OUTPUT_FORMAT_MODELS)}"
-            )
+            raise ValueError(f"Unsupported output format: {output_format}")
+        if not caps.output_format:
+            raise ValueError(f"Model {model} does not support --output-format")
 
     if priority is not None and not PRIORITY_RANGE[0] <= priority <= PRIORITY_RANGE[1]:
         raise ValueError(
@@ -231,26 +217,20 @@ async def generate_video(
             f"Expires-after must be {EXPIRES_AFTER_RANGE[0]}-{EXPIRES_AFTER_RANGE[1]} seconds"
         )
 
-    if last_frame and not first_frame:
-        raise ValueError("Last frame requires first frame to be set")
-
-    # First-frame, first+last-frame and multi-modal reference are three distinct task
-    # types server-side and cannot be combined.
-    if first_frame and (ref_images or ref_videos):
-        raise ValueError(
-            "First/last frame mode and multi-modal reference mode are mutually exclusive"
-        )
-
-    limits = media_limits(model)
-    for kind, items in (("images", ref_images), ("videos", ref_videos), ("audios", ref_audios)):
-        if items and len(items) > limits[kind]:
+    for kind, items, limit in (
+        ("images", ref_images, caps.max_images),
+        ("videos", ref_videos, caps.max_videos),
+        ("audios", ref_audios, caps.max_audios),
+    ):
+        if items and len(items) > limit:
             raise ValueError(
-                f"Model {model} accepts at most {limits[kind]} reference {kind} "
-                f"(got {len(items)}). Combined reference video/audio duration must also "
-                f"stay within {limits['seconds']}s."
+                f"Model {model} accepts at most {limit} reference {kind} (got {len(items)})"
             )
-
-    client = get_client()
+    if ref_audios and not (ref_images or ref_videos or caps.audio_only):
+        raise ValueError(f"Model {model} requires a reference image or video alongside audio")
+    for video in ref_videos or ():
+        if not video.startswith(("https://", "http://", "asset://")):
+            raise ValueError("--ref-video requires an HTTP(S) URL or asset:// ID")
 
     # Build content array
     content = []
@@ -289,20 +269,12 @@ async def generate_video(
             })
 
     if ref_audios:
-        if not ref_images and not ref_videos and model not in AUDIO_ONLY_MODELS:
-            raise ValueError(
-                f"Model {model} requires at least one reference image or video alongside "
-                f"reference audio. Audio-only input: {sorted(AUDIO_ONLY_MODELS)}"
-            )
         for aud in ref_audios:
             content.append({
                 "type": "audio_url",
                 "audio_url": {"url": resolve_audio_url(aud)},
                 "role": "reference_audio",
             })
-
-    if not content:
-        raise ValueError("At least a text prompt or input media is required")
 
     # Build request kwargs
     create_kwargs = {
@@ -324,21 +296,19 @@ async def generate_video(
     if expires_after is not None:
         create_kwargs["execution_expires_after"] = expires_after
 
-    # `output_format` and `priority` are absent from the installed Ark SDK's create()
-    # signature, so they travel in extra_body, which the client merges into the JSON
-    # body. Move them to named arguments once the SDK exposes them.
-    extra_body = {}
+    if has_refs and caps.task_types:
+        create_kwargs["omni_reference_task_type"] = task_type
     if output_format is not None:
-        extra_body["output_format"] = output_format
+        create_kwargs["output_format"] = output_format
     if priority is not None:
-        extra_body["priority"] = priority
-    if extra_body:
-        create_kwargs["extra_body"] = extra_body
+        create_kwargs["priority"] = priority
 
     if output_path:
         output_file = Path(output_path)
     else:
         output_file = Path(f"generated_video.{output_format or 'mp4'}")
+
+    client = get_client()
 
     # Determine mode
     if first_frame and last_frame:
@@ -346,7 +316,7 @@ async def generate_video(
     elif first_frame:
         mode = "First Frame to Video"
     elif ref_images or ref_videos:
-        mode = "Multi-modal Reference to Video"
+        mode = f"Multi-modal Reference to Video ({task_type})"
     elif ref_audios:
         mode = "Audio Reference to Video"
     else:
@@ -374,7 +344,7 @@ async def generate_video(
             break
         elif status in TERMINAL_FAILURE_STATUSES:
             error_msg = getattr(task, "error", None) or "Unknown error"
-            raise Exception(f"Video generation {status}: {error_msg}")
+            raise RuntimeError(f"Video generation {status}: {error_msg}")
         else:
             poll_count += 1
             print(f"Status: {status}, waiting... ({poll_count * POLL_INTERVAL}s elapsed)")
@@ -386,14 +356,14 @@ async def generate_video(
         video_url = task.content.video_url
 
     if not video_url:
-        raise Exception("No video URL found in task result")
+        raise RuntimeError("No video URL found in task result")
 
     print("Downloading video...")
     import aiohttp
     async with aiohttp.ClientSession() as session:
         async with session.get(video_url) as resp:
             if resp.status != 200:
-                raise Exception(f"Failed to download video: HTTP {resp.status}")
+                raise RuntimeError(f"Failed to download video: HTTP {resp.status}")
             async with aiofiles.open(output_file, "wb") as f:
                 await f.write(await resp.read())
 
@@ -508,7 +478,7 @@ async def main():
         sys.argv.insert(1, "generate")
 
     parser = argparse.ArgumentParser(
-        description="Volcengine Seedance 2.5 / 2.0 Video Generation"
+        description="Volcengine Seedance 2.6 / 2.5 / 2.0 Video Generation"
     )
     subparsers = parser.add_subparsers(dest="command", help="Available commands")
 
@@ -528,36 +498,40 @@ async def main():
     )
     gen_parser.add_argument(
         "--ref-image", type=str, action="append", default=None,
-        help="Reference image path/URL (repeatable; max 30 for Seedance 2.5, 9 for 2.0)",
+        help="Reference image path/URL (repeatable; max 30 standard, 10 Flash, 9 on 2.0)",
     )
     gen_parser.add_argument(
         "--ref-video", type=str, action="append", default=None,
-        help="Reference video URL (repeatable; max 10 for Seedance 2.5, 3 for 2.0)",
+        help="Reference video URL (repeatable; max 10 standard, 5 Flash, 3 on 2.0)",
     )
     gen_parser.add_argument(
         "--ref-audio", type=str, action="append", default=None,
-        help="Reference audio path/URL (repeatable; max 10 for Seedance 2.5, 3 for 2.0). "
-             "Seedance 2.5 accepts audio alone; 2.0 also needs a ref image or video.",
+        help="Reference audio path/URL (repeatable; max 10 standard, 5 Flash, 3 on 2.0). "
+             "Seedance 2.6/2.5 accept audio alone; 2.0 also needs a ref image or video.",
     )
     gen_parser.add_argument(
-        "-m", "--model", type=str, default=DEFAULT_MODEL, choices=SUPPORTED_MODELS,
+        "-m", "--model", type=str, default=DEFAULT_MODEL, choices=tuple(MODEL_CAPABILITIES),
         help=f"Model to use (default: {DEFAULT_MODEL})",
     )
     gen_parser.add_argument(
-        "-r", "--resolution", type=str, default="720p", choices=SUPPORTED_RESOLUTIONS,
-        help="Video resolution (default: 720p). Seedance 2.5 supports 480p/720p/1080p "
-             "(1080p is 10-bit H.265); the 2.0 fast/mini variants support 480p/720p "
-             "only; 4k requires doubao-seedance-2-0-260128.",
+        "-r", "--resolution", type=str, default="720p", choices=ALL_RESOLUTIONS,
+        help="Default 720p. Standard 2.6 starts at 720p. 4k requires standard 2.6, "
+             "2.5 or 2.0. Flash supports up to 1080p on 2.6 or 720p on 2.5.",
+    )
+    gen_parser.add_argument(
+        "--task-type", choices=TASK_TYPES, default="auto",
+        help="2.6/2.5 reference mode (default: auto). reference creates a new video. "
+             "edit and extend require --ref-video and adaptive ratio. edit uses -d -1.",
     )
     gen_parser.add_argument(
         "-a", "--ratio", type=str, default=None, choices=SUPPORTED_RATIOS,
-        help="Aspect ratio (default: adaptive). Seedance 2.5 forces adaptive for "
+        help="Aspect ratio (default: adaptive). Seedance 2.6/2.5 require adaptive for "
              "first-frame/first+last-frame and video edit/extend tasks.",
     )
     gen_parser.add_argument(
-        "-d", "--duration", type=int, default=5,
-        help="Duration in seconds (default: 5). Seedance 2.5: 4-30; 2.0 series: 4-15; "
-             "-1 lets the model choose. Seedance 2.5 video-edit tasks require -1.",
+        "-d", "--duration", type=int, default=None,
+        help="Seconds (default 5, edit requires and defaults to -1). "
+             "2.6/2.5: 4-30, 2.0: 4-15, or -1 for automatic length.",
     )
     gen_parser.add_argument(
         "--no-audio", action="store_true",
@@ -577,7 +551,7 @@ async def main():
     )
     gen_parser.add_argument(
         "--output-format", type=str, default=None, choices=SUPPORTED_OUTPUT_FORMATS,
-        help="Container/encoding of the generated video (Seedance 2.5 only, default mp4). "
+        help="Container/encoding of the generated video (Seedance 2.6/2.5, default mp4). "
              "mov keeps higher colour precision for editing/compositing pipelines.",
     )
     gen_parser.add_argument(
@@ -658,6 +632,7 @@ async def main():
                 resolution=args.resolution,
                 ratio=args.ratio,
                 duration=args.duration,
+                task_type=args.task_type,
                 generate_audio=not args.no_audio,
                 watermark=args.watermark,
                 web_search=args.web_search,
@@ -681,7 +656,7 @@ async def main():
             delete_task(args.task_id)
     except Exception as e:
         print(f"Error: {e}", file=sys.stderr)
-        sys.exit(1)
+        raise SystemExit(1) from e
 
 
 if __name__ == "__main__":

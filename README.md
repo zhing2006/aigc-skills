@@ -12,7 +12,7 @@ AIGC generation skills for Claude Code and similar AI tools.
 | **Image** | OpenAI GPT | Text-to-Image, Image Edit, Markup-Guided Edit, Native Transparent Background, Animated GIF and SVG Output (GPT Image 2.6 Flare / Sunburst, custom sizes up to 4K) |
 | **Image** | Volcengine Seedream | Text-to-Image, Image-to-Image, Multi-Image Fusion, Group Generation (up to 4K) |
 | **Image** | DashScope Qwen Image 3.0 | Text-to-Image, Image Edit, Multi-Image Fusion (invite-only) |
-| **Video** | Volcengine Seedance 2.5 / 2.0 | Text-to-Video, Image-to-Video, Audio-to-Video, Multi-modal Reference, Video Edit/Extend (30s single take & 1080p on 2.5, up to 4K on 2.0) |
+| **Video** | [Volcengine Seedance 2.6 / 2.5 / 2.0](genix/references/volcengine-seedance.md) | Text, frames, multimodal references, edits and extensions. Standard 2.6 (default) and 2.5 support up to 4K and 30 seconds. Use Flash for previews |
 | **Video** | DashScope Wan 3.0 | Text-to-Video, First/Last Frame, Multi-modal Reference, Document-to-Video, Webpage-to-Video (all-in-one model, 30s at 30fps) |
 | **Video** | MiniMax Hailuo | Text-to-Video, Image-to-Video (first/last frame), Multi-modal Reference with voice transfer (2K native audio) |
 | **Video** | DashScope HappyHorse | Text-to-Video, Image-to-Video, Reference-to-Video, Video Edit (physically realistic) |

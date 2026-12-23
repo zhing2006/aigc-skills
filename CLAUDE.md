@@ -52,7 +52,7 @@ The project integrates with multiple AIGC APIs (configured via `.env`):
 
 - **Google Generative AI** (`google-genai`) - Image, Video, and Music generation
 - **OpenAI** (`openai`) - Image and Video generation
-- **Volcengine** (`volcengine-python-sdk[ark]` + raw HTTP OpenSpeech v3) - Image generation (Seedream), Video generation (Seedance 2.5 / 2.0), Speech synthesis / Voice Clone / Voice Design (Doubao Seed-TTS 2.0)
+- **Volcengine** (`volcengine-python-sdk>=5.0.64` + raw HTTP OpenSpeech v3) - Image generation (Seedream), Video generation (Seedance 2.6 / 2.5 including Flash, and 2.0), Speech synthesis / Voice Clone / Voice Design (Doubao Seed-TTS 2.0)
 - **Alibaba Bailian / DashScope** (`dashscope` + native HTTP) - Image generation/editing (Qwen Image 3.0), Text-to-Speech, and Video generation (Wan 3.0 all-in-one reference, HappyHorse)
 - **MiniMax** (raw HTTP video generation V2) - Video generation (Hailuo-03 / `MiniMax-H3`, 2K with native audio)
 - **ElevenLabs** (`elevenlabs` and `aiohttp`) - Audio, speech, music, Scribe v2 transcription, Voice Design v4, Instant Voice Cloning, Dubbing v2.5 and Voice Changer v2
